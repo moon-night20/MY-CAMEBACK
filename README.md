@@ -2,7 +2,7 @@
 
 **Your story. Your growth. Your comeback.**
 
-MY COMEBACK is a responsive web app for reflection, general psychology education, and personal growth. The AI companion and Psychology tutor are separate ChatGPT-powered features served by a Node.js backend.
+MY COMEBACK is a responsive web app for reflection, general psychology education, and personal growth. The companion and Psychology tutor are separate AI-powered features served by a Node.js backend.
 
 > **Important:** This is not a medical or mental-health service, and AI answers can be incomplete or wrong. It is not configured for crisis support or ready for public use by adults or teenagers. Do not enter sensitive or identifying information.
 
@@ -32,7 +32,7 @@ npm run dev
 
 Open the frontend address printed by Vite, usually `http://localhost:5173/`. The backend listens on port `3001` and Vite proxies `/api` requests to it. Keep the terminal running while you use the app; press **Ctrl+C** to stop both services.
 
-### Configure ChatGPT
+### Configure the AI service
 
 The app does not include an API key. Create an OpenAI API key through your OpenAI account, then add it to `.env` on the server:
 
@@ -42,21 +42,21 @@ OPENAI_MODEL=gpt-4o-mini
 PORT=3001
 ```
 
-Restart the backend after changing `.env`. The key must remain server-side; never put it in React code, `VITE_*` variables, screenshots, or GitHub. `.env` is ignored by Git. Without a valid key, the web app and backend start, but AI replies remain disabled with an explicit status. You are responsible for your OpenAI API account, usage, and charges.
+Restart the backend after changing `.env`. The key must remain server-side; never put it in React code, `VITE_*` variables, screenshots, or GitHub. `.env` is ignored by Git. Without a valid key, the supportive chat offers offline reflection prompts and Psychology shows its saved topic overview; these are not generated answers. Add a valid key to enable generated responses. You are responsible for your API account, usage, and charges.
 
 ## Features
 
 - **Home:** Choose a mood, add an optional check-in note, and explore suggested daily activities and progress.
 - **Video:** Browse short inspirational captions with a nature video and native playback controls.
-- **AI Assistant:** ChatGPT-powered supportive reflection in three conversation styles. This is not therapy, diagnosis, medical advice, or crisis response.
-- **Psychology:** Search four introductory topics and ask separate, general educational questions about the concepts. The education tutor is not a personal adviser or clinician.
+- **Companion:** Supportive reflection in three conversation styles. Uses generated replies when the server key is configured; otherwise offers offline reflection prompts. This is not therapy, diagnosis, medical advice, or crisis response.
+- **Psychology:** Search four introductory topics and ask separate, general educational questions about the concepts. Uses generated answers when configured; offline, it returns the saved topic overview rather than inventing an answer. The education tutor is not a personal adviser or clinician.
 - **Profile:** Edit the display name and introduction, choose a profile photo from your device, and see your recent posts and reposts.
 - **Journal:** Write private reflections in the current page session.
 - **Growth:** Set personal intentions and review suggested activities.
 - **Support:** Review the support and safety information. Location-specific support contacts are not configured.
 - **Community feed:** Create text or photo posts, react, comment, repost, and remove your own posts. Search finds community posts and learning topics. Profile photos and feed data are stored in this browser's local storage.
 
-The layout adapts to different screen sizes. The app does not require an account. Each AI request is sent to the backend and then to OpenAI; conversation history is held in page memory only and is not stored in an app database. The companion sends at most the eight most recent messages; Psychology sends only the selected topic and the current question.
+The layout adapts to different screen sizes. The app does not require an account. When AI is configured, each request is sent to the backend and then to OpenAI; conversation history is held in page memory only and is not stored in an app database. The companion sends at most the eight most recent messages; Psychology sends only the selected topic and the current question. Offline responses are created locally in the browser and are not sent to the AI provider.
 
 ## Data and privacy
 
