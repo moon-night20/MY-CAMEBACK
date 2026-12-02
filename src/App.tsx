@@ -92,22 +92,38 @@ function isCrisisMessage(message: string) {
   return /\b(?:suicid(?:e|al)|kill myself|end my life|want to die|hurt myself|self[-\s]?harm|harm myself|can't stay safe|cannot stay safe|going to hurt someone)\b/i.test(message);
 }
 
-function getOfflineCompanionReply(message: string) {
+function getOfflineCompanionReply(message: string, style: CompanionStyle) {
   const text = message.toLowerCase();
+  const warmOpening = style === "friend" ? "I hear you." : style === "mother" ? "That sounds like a lot to carry." : "Thank you for sharing that.";
 
+  if (/^(hi|hello|hey|good morning|good afternoon|good evening)\b/.test(text)) {
+    return "Hi, I’m here with you. What’s been on your mind today?";
+  }
+  if (/\b(thank you|thanks|that helped)\b/.test(text)) {
+    return "You’re welcome. I’m glad you reached out. Is there anything else you’d like to talk through?";
+  }
   if (/\b(overwhelmed|stress(?:ed)?|anxious|worried|panic|too much)\b/.test(text)) {
-    return "It can help to pause and choose just one thing to focus on. Try taking a slow breath, then name one small step that feels manageable. What feels most important right now?";
+    return `${warmOpening} When everything feels like too much, try separating what needs attention today from what can wait. What’s one thing you can take care of first?`;
+  }
+  if (/\b(sad|down|upset|hurt|crying|heartbroken)\b/.test(text)) {
+    return `${warmOpening} You don’t have to fix the feeling immediately. Give yourself a moment, and if you can, tell someone you trust how you’re doing. Would you like to share what brought this up?`;
+  }
+  if (/\b(angry|mad|furious|frustrated|annoyed)\b/.test(text)) {
+    return `${warmOpening} It may help to pause before responding, so you can decide what you want to say rather than react in the heat of the moment. What happened that made you feel this way?`;
   }
   if (/\b(boundar(?:y|ies)|say no|people pleasing)\b/.test(text)) {
-    return "A boundary can be a clear statement about what you need or what you’ll do. For example: “I can’t do that today, but I can talk another time.” What would you like the other person to understand?";
+    return `${warmOpening} A boundary can be a clear statement about what you need or what you’ll do. For example: “I can’t do that today, but I can talk another time.” What would you like the other person to understand?`;
   }
-  if (/\b(goal|start|motivat|procrastinat|small step)\b/.test(text)) {
-    return "Try making the next step so small it takes about five minutes. You can decide what comes after that later. What is one small action you could try today?";
+  if (/\b(school|class|exam|homework|study|studying|assignment|work)\b/.test(text)) {
+    return `${warmOpening} A busy workload can feel easier when you write down what’s due, pick the nearest or most important task, and work on it for just ten minutes. What do you need to get done first?`;
   }
   if (/\b(lonely|alone|no one|nobody)\b/.test(text)) {
-    return "Feeling alone can be hard. If it feels comfortable, consider reaching out to someone you trust with a simple message like, “Could we talk for a few minutes?” Is there someone who usually helps you feel heard?";
+    return `${warmOpening} Feeling alone can be hard. If it feels comfortable, consider messaging someone you trust: “Could we talk for a few minutes?” Is there someone you might reach out to?`;
   }
-  return "You could start by noticing what happened, what you’re feeling, and what you might need next—without judging yourself. Which of those feels easiest to put into words?";
+  if (/\b(goal|start|motivat|procrastinat|small step|how do i|what should i do)\b/.test(text)) {
+    return `${warmOpening} Try choosing one small action that takes about five minutes. You don’t need to solve everything at once. What’s the first step that feels doable?`;
+  }
+  return `${warmOpening} You don’t have to figure everything out all at once. We can take it one step at a time. Would you like to tell me a little more, or think together about what to do next?`;
 }
 
 function getApiReply(value: unknown): string | null {
@@ -908,102 +924,39 @@ function AIPage() {
   const [value, setValue] = useState("");
   const [chat, setChat] = useState<{ from: "you" | "guide"; text: string }[]>([]);
   const [companionStyle, setCompanionStyle] = useState<CompanionStyle>("sister");
-  const [loading, setLoading] = useState(false);
-  const [apiStatus, setApiStatus] = useState<"checking" | "ready" | "unconfigured" | "offline">("checking");
   const promptIdeas = ["Help me organize my thoughts", "Teach me about healthy boundaries", "Help me choose a small goal"];
   const selectedStyle = companionStyles.find((style) => style.id === companionStyle) ?? companionStyles[0];
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/health")
-      .then(async (response) => {
-        if (!response.ok) throw new Error("The AI service is unavailable.");
-        const status: unknown = await response.json();
-        if (typeof status !== "object" || status === null || !("configured" in status)) {
-          throw new Error("The AI service returned an invalid status.");
-        }
-        if (active) setApiStatus(status.configured === true ? "ready" : "unconfigured");
-      })
-      .catch(() => {
-        if (active) setApiStatus("offline");
-      });
-    return () => { active = false; };
-  }, []);
-
-  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+  function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = value.trim();
-    if (!text || loading) return;
-    if (isCrisisMessage(text)) {
-      setChat((messages) => [
-        ...messages,
-        { from: "you", text },
-        { from: "guide", text: "I’m sorry you’re facing something this difficult. I’m an AI and can’t provide crisis support. Please contact local emergency services or a trusted adult/person nearby now, and tell them clearly that you may not be safe. If you can, stay with someone you trust. I can’t contact help for you." },
-      ]);
-      setValue("");
-      setNotice("");
-      return;
-    }
-    const conversation = [...chat, { from: "you" as const, text }];
-    setChat(conversation);
+    if (!text) return;
+    const reply = isCrisisMessage(text)
+      ? "I’m sorry you’re facing something this difficult. This chat can’t provide crisis support. Please contact local emergency services or a trusted person nearby now, and tell them clearly that you may not be safe. If you can, stay with someone you trust. I can’t contact help for you."
+      : getOfflineCompanionReply(text, companionStyle);
+    setChat((messages) => [
+      ...messages,
+      { from: "you", text },
+      { from: "guide", text: reply },
+    ]);
     setValue("");
     setNotice("");
-    if (apiStatus !== "ready") {
-      setChat([...conversation, { from: "guide", text: getOfflineCompanionReply(text) }]);
-      return;
-    }
-    setLoading(true);
-    try {
-      const response = await fetch("/api/companion/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          style: companionStyle,
-          messages: conversation.slice(-8).map((message) => ({
-            role: message.from === "you" ? "user" : "assistant",
-            content: message.text,
-          })),
-        }),
-      });
-      const result: unknown = await response.json();
-      const reply = getApiReply(result);
-      if (!response.ok || !reply) {
-        const message = getApiError(result) ?? "The companion couldn’t respond. Please try again.";
-        throw new Error(message);
-      }
-      setChat((messages) => [...messages, { from: "guide", text: reply }]);
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "The companion couldn’t respond. Please try again.");
-      setValue(text);
-      setChat((messages) => messages.slice(0, -1));
-    } finally {
-      setLoading(false);
-    }
   }
-
-  const availabilityMessage = apiStatus === "checking"
-    ? "Checking the companion service..."
-    : apiStatus === "ready"
-      ? "Messages are sent to OpenAI through this app’s server. They are not saved by this app. Don’t share sensitive details."
-      : apiStatus === "unconfigured"
-        ? "The offline reflection guide is ready. Generated replies become available when the private AI service is configured."
-        : "The companion service is offline. You can still use reflection prompts; generated replies need the private AI service to be available.";
 
   return <section className="page-content">
     <PageHeader kicker="SUPPORTIVE CONVERSATION" title="Your companion" description="Use this space to reflect, organize your thoughts, or consider a small next step. It is not a therapist, clinician, or emergency service." />
     <div className="companion-picker">
-      <div className="companion-picker-heading"><span className="section-kicker">CHOOSE A CONVERSATION STYLE</span><p>These are AI styles, not real people or replacements for people you trust.</p></div>
+      <div className="companion-picker-heading"><span className="section-kicker">CHOOSE A CONVERSATION STYLE</span><p>These styles shape the tone of the guided replies; they are not real people or replacements for people you trust.</p></div>
       <div className="companion-options">{companionStyles.map((style) => <button key={style.id} className={`companion-option ${companionStyle === style.id ? "active" : ""}`} onClick={() => setCompanionStyle(style.id)} aria-pressed={companionStyle === style.id}><span>{style.emoji}</span><strong>{style.name}</strong><small>{style.description}</small></button>)}</div>
     </div>
-    <div className="ai-disclaimer"><span className="mini-icon lavender"><Sparkles size={17} /></span><p><strong>Supportive reflection, not professional or crisis care.</strong><br />{availabilityMessage} When generated replies are enabled, messages are processed under the provider account’s data terms. For immediate danger, contact local emergency services or a trusted adult nearby.</p></div>
+    <div className="ai-disclaimer"><span className="mini-icon lavender"><Sparkles size={17} /></span><p><strong>Guided reflection, not professional or crisis care.</strong><br />Replies are provided locally from simple reflection prompts; your messages are not sent to an AI service. For immediate danger, contact local emergency services or a trusted adult nearby.</p></div>
     <div className="chat-window" aria-live="polite">
-      <div className="chat-companion-label"><span className="chat-avatar">{selectedStyle.emoji}</span><div><strong>{selectedStyle.name} style</strong><small>{apiStatus === "ready" ? "AI-generated supportive conversation" : "Offline reflection guide"}</small></div></div>
+      <div className="chat-companion-label"><span className="chat-avatar">{selectedStyle.emoji}</span><div><strong>{selectedStyle.name} style</strong><small>Guided replies · works offline</small></div></div>
       {!chat.length && <div className="chat-message guide-message"><span className="chat-avatar"><Sparkles size={17} /></span><p>Hi. I can listen and help you reflect. What would feel helpful to talk about?</p></div>}
       {chat.map((message, index) => <div className={`chat-message ${message.from === "you" ? "user-message" : "guide-message"}`} key={index}>{message.from === "guide" && <span className="chat-avatar"><Sparkles size={17} /></span>}<p>{message.text}</p></div>)}
-      {loading && <div className="chat-message guide-message"><span className="chat-avatar"><Sparkles size={17} /></span><p>Thinking…</p></div>}
       {!chat.length && <div className="suggested-prompts"><span>TRY A PROMPT</span>{promptIdeas.map((prompt) => <button key={prompt} onClick={() => setValue(prompt)}>{prompt} <ArrowRight size={13} /></button>)}</div>}
     </div>
-    <form className="chat-composer" onSubmit={sendMessage}><input value={value} onChange={(event) => setValue(event.target.value)} maxLength={1200} placeholder="Share only what you’re comfortable sending..." aria-label="Message the AI companion" /><button type="submit" disabled={!value.trim() || loading || apiStatus === "checking"} aria-label="Send message">{loading ? "…" : <Send size={17} />}</button></form>
+    <form className="chat-composer" onSubmit={sendMessage}><input value={value} onChange={(event) => setValue(event.target.value)} maxLength={1200} placeholder="Share only what you’re comfortable sharing..." aria-label="Message your companion" /><button type="submit" disabled={!value.trim()} aria-label="Send message"><Send size={17} /></button></form>
     <button className="clear-chat" onClick={() => { setChat([]); setNotice("Conversation cleared from this page."); }}>Clear conversation</button>{notice && <span className="inline-notice" role="alert">{notice}</span>}
   </section>;
 }

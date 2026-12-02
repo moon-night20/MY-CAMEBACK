@@ -2,7 +2,7 @@
 
 **Your story. Your growth. Your comeback.**
 
-MY COMEBACK is a responsive web app for reflection, general psychology education, and personal growth. The companion and Psychology tutor are separate AI-powered features served by a Node.js backend.
+MY COMEBACK is a responsive web app for reflection, general psychology education, and personal growth. The companion gives instant, guided replies locally; the separate Psychology tutor can use the optional Node.js AI backend.
 
 > **Important:** This is not a medical or mental-health service, and AI answers can be incomplete or wrong. It is not configured for crisis support or ready for public use by adults or teenagers. Do not enter sensitive or identifying information.
 
@@ -32,7 +32,7 @@ npm run dev
 
 Open the frontend address printed by Vite, usually `http://localhost:5173/`. The backend listens on port `3001` and Vite proxies `/api` requests to it. Keep the terminal running while you use the app; press **Ctrl+C** to stop both services.
 
-### Configure the AI service
+### Configure AI-powered Psychology Q&A (optional)
 
 The app does not include an API key. Create an OpenAI API key through your OpenAI account, then add it to `.env` on the server:
 
@@ -42,13 +42,13 @@ OPENAI_MODEL=gpt-4o-mini
 PORT=3001
 ```
 
-Restart the backend after changing `.env`. The key must remain server-side; never put it in React code, `VITE_*` variables, screenshots, or GitHub. `.env` is ignored by Git. Without a valid key, the supportive chat offers offline reflection prompts and Psychology shows its saved topic overview; these are not generated answers. Add a valid key to enable generated responses. You are responsible for your API account, usage, and charges.
+Restart the backend after changing `.env`. The key must remain server-side; never put it in React code, `VITE_*` variables, screenshots, or GitHub. `.env` is ignored by Git. The companion works without this setup and does not send chat messages to an AI service. Without a valid key, Psychology shows its saved topic overview; these are not generated answers. Add a valid key to enable generated Psychology answers. You are responsible for your API account, usage, and charges.
 
 ## Features
 
 - **Home:** Choose a mood, add an optional check-in note, and explore suggested daily activities and progress.
 - **Video:** Browse short inspirational captions with a nature video and native playback controls.
-- **Companion:** Supportive reflection in three conversation styles. Uses generated replies when the server key is configured; otherwise offers offline reflection prompts. This is not therapy, diagnosis, medical advice, or crisis response.
+- **Companion:** Instant guided reflection in three conversation styles, running locally in the browser with no API key or network request. Replies use simple prompts and are not generated AI. This is not therapy, diagnosis, medical advice, or crisis response.
 - **Psychology:** Search four introductory topics and ask separate, general educational questions about the concepts. Uses generated answers when configured; offline, it returns the saved topic overview rather than inventing an answer. The education tutor is not a personal adviser or clinician.
 - **Profile:** Edit the display name and introduction, choose a profile photo from your device, and see your recent posts and reposts.
 - **Journal:** Write private reflections in the current page session.
@@ -56,11 +56,11 @@ Restart the backend after changing `.env`. The key must remain server-side; neve
 - **Support:** Review the support and safety information. Location-specific support contacts are not configured.
 - **Community feed:** Create text or photo posts, react, comment, repost, and remove your own posts. Search finds community posts and learning topics. Profile photos and feed data are stored in this browser's local storage.
 
-The layout adapts to different screen sizes. The app does not require an account. When AI is configured, each request is sent to the backend and then to OpenAI; conversation history is held in page memory only and is not stored in an app database. The companion sends at most the eight most recent messages; Psychology sends only the selected topic and the current question. Offline responses are created locally in the browser and are not sent to the AI provider.
+The layout adapts to different screen sizes. The app does not require an account. When the optional Psychology AI service is configured, each Psychology question is sent to the backend and then to OpenAI. Companion messages and replies are handled locally in the browser and are not sent to an AI provider. Chat history is held in page memory only and is not stored in an app database.
 
 ## Data and privacy
 
-The app has an API backend but no account system or database. Profile details and photos, community posts, attached photos, reactions, and comments are saved in local storage in the browser you are using; they are not uploaded or shared with other people. Images are resized in your browser before saving. Local browser storage has limited capacity; if it fills up, the app will show a save error. Journal entries, goals, check-ins, and AI conversation history are held in page memory and are not saved as a user account. Clearing browser storage removes locally saved profile/feed data. AI messages leave your browser and are processed by OpenAI using the API account's applicable data controls and terms. The server does not intentionally log message contents.
+The app has an API backend but no account system or database. Profile details and photos, community posts, attached photos, reactions, and comments are saved in local storage in the browser you are using; they are not uploaded or shared with other people. Images are resized in your browser before saving. Local browser storage has limited capacity; if it fills up, the app will show a save error. Journal entries, goals, check-ins, and chat history are held in page memory and are not saved as a user account. Clearing browser storage removes locally saved profile/feed data. Companion messages stay in your browser. Psychology questions leave your browser only when the optional AI service is configured, and are processed under the API account's applicable data controls and terms. The server does not intentionally log message contents.
 
 Avoid entering real names, contact details, health information, or other sensitive or identifying content. AI systems can make mistakes. Neither feature is a therapist, cannot provide emergency support, and should not be relied on in a crisis. If you may be in immediate danger, contact local emergency services or a trusted person nearby. The companion includes a basic emergency-language response, but this is not monitoring, risk assessment, or a substitute for human support.
 
