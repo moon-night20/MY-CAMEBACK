@@ -54,10 +54,10 @@ const initialActivities = [
 ];
 
 const lessons = [
-  { title: "Understanding my emotions", category: "EMOTIONAL WELLNESS", duration: "6 min", tint: "peach", icon: "☁️" },
-  { title: "Learning healthy boundaries", category: "HEALTHY RELATIONSHIPS", duration: "8 min", tint: "lavender", icon: "🌱" },
-  { title: "Building confidence, gently", category: "CONFIDENCE", duration: "5 min", tint: "yellow", icon: "✨" },
-  { title: "Finding words for my feelings", category: "COMMUNICATION", duration: "7 min", tint: "mint", icon: "💬" },
+  { title: "Understanding my emotions", category: "EMOTIONAL WELLNESS", duration: "6 min", tint: "peach", icon: "☁️", overview: "Emotions can signal what matters to us and are shaped by both body responses and how we interpret events. Naming a feeling can help people reflect on it without treating it as a fact or instruction." },
+  { title: "Learning healthy boundaries", category: "HEALTHY RELATIONSHIPS", duration: "8 min", tint: "lavender", icon: "🌱", overview: "Boundaries describe personal limits, needs, and choices. They communicate what someone will do to care for their own space; they are not a way to control another person." },
+  { title: "Building confidence, gently", category: "CONFIDENCE", duration: "5 min", tint: "yellow", icon: "✨", overview: "Self-efficacy is a person's belief that they can take steps toward a particular task. It can grow through practice and achievable experiences, and it is different from a person's worth." },
+  { title: "Finding words for my feelings", category: "COMMUNICATION", duration: "7 min", tint: "mint", icon: "💬", overview: "Active listening includes paying attention, checking your understanding, and asking open questions. Clear first-person statements can help people express their own feelings and needs." },
 ];
 
 const inspirationClips = [
@@ -80,6 +80,20 @@ type FeedPost = {
 };
 
 type CompanionStyle = "sister" | "mother" | "friend";
+
+function isCrisisMessage(message: string) {
+  return /\b(?:suicid(?:e|al)|kill myself|end my life|want to die|hurt myself|self[-\s]?harm|harm myself|can't stay safe|cannot stay safe|going to hurt someone)\b/i.test(message);
+}
+
+function getApiReply(value: unknown): string | null {
+  if (typeof value !== "object" || value === null || !("reply" in value) || typeof value.reply !== "string") return null;
+  return value.reply;
+}
+
+function getApiError(value: unknown): string | null {
+  if (typeof value !== "object" || value === null || !("error" in value) || typeof value.error !== "string") return null;
+  return value.error;
+}
 
 const companionStyles: { id: CompanionStyle; name: string; emoji: string; description: string }[] = [
   { id: "sister", name: "Big sister", emoji: "🌷", description: "Warm, honest encouragement" },
@@ -147,36 +161,6 @@ function loadFeedPosts(): { posts: FeedPost[]; notice: string } {
   }
 }
 
-function getCompanionReply(message: string, style: CompanionStyle): string {
-  const text = message.toLowerCase();
-  const voice = style === "sister"
-    ? "Big-sister style"
-    : style === "mother"
-      ? "Caring-mom style"
-      : "Best-friend style";
-
-  if (/\b(suicid|kill myself|hurt myself|self[- ]harm|end my life)\b/.test(text)) {
-    return "I’m really sorry things feel this heavy. I’m a demo companion, not emergency support. If you may be in immediate danger, contact local emergency services or a trusted person nearby now. If you can, move near another person and tell them clearly that you need help.";
-  }
-  if (/\b(anxious|anxiety|panic|worried|overwhelm|stressed|stress)\b/.test(text)) {
-    return `${voice}: That sounds like a lot to hold at once. If it feels okay, pause and take one slow breath, then pick just one small thing that needs your attention first. What feels most manageable right now?`;
-  }
-  if (/\b(sad|lonely|alone|miss|hurt|cry|down)\b/.test(text)) {
-    return `${voice}: I’m glad you put that into words. You deserve care and support, not pressure to fix everything at once. Is there someone you trust you could check in with today, even with a simple “Could we talk for a few minutes?”`;
-  }
-  if (/\b(proud|did it|finished|made progress|small win|happy|excited|grateful)\b/.test(text)) {
-    return `${voice}: That’s worth noticing—thank you for sharing it. What part of that small win would you like to remember for later?`;
-  }
-  if (/\b(boundar|say no|relationship|friend|partner|family)\b/.test(text)) {
-    return `${voice}: Relationships can bring up a lot of feelings. One gentle place to start is naming what you need, without judging yourself for needing it. What would feel respectful and safe for you in this situation?`;
-  }
-  return style === "mother"
-    ? "Caring-mom style: Thank you for trusting this space with that. You don’t have to solve it all right now. What would feel like one kind next step for yourself?"
-    : style === "friend"
-      ? "Best-friend style: I’m glad you told me. Let’s untangle it one little bit at a time—what part feels most important to talk through first?"
-      : "Big-sister style: Thanks for sharing that with me. You don’t have to have it all figured out. Want to tell me a little more, or think of one small next step together?";
-}
-
 const navigation: { name: Page; icon: typeof Home }[] = [
   { name: "Home", icon: Home },
   { name: "Video", icon: Video },
@@ -196,9 +180,6 @@ function App() {
   const [journalEntries, setJournalEntries] = useState<string[]>([]);
   const [goal, setGoal] = useState("");
   const [goals, setGoals] = useState<string[]>(["Make time to learn something new"]);
-  const [chatText, setChatText] = useState("");
-  const [chat, setChat] = useState<{ from: "you" | "guide"; text: string }[]>([]);
-  const [companionStyle, setCompanionStyle] = useState<CompanionStyle>("sister");
   const [search, setSearch] = useState("");
   const [savedFeedState] = useState(loadFeedPosts);
   const [feedPosts, setFeedPosts] = useState(savedFeedState.posts);
@@ -247,21 +228,6 @@ function App() {
     if (!goal.trim()) return;
     setGoals((items) => [...items, goal.trim()]);
     setGoal("");
-  }
-
-  function sendMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = chatText.trim();
-    if (!text) return;
-    setChat((messages) => [
-      ...messages,
-      { from: "you", text },
-      {
-        from: "guide",
-        text: getCompanionReply(text, companionStyle),
-      },
-    ]);
-    setChatText("");
   }
 
   function addPost(event: FormEvent<HTMLFormElement>) {
@@ -379,10 +345,10 @@ function App() {
             />
           )}
           {page === "Video" && <VideoPage openPsychology={() => choosePage("Psychology")} />}
-          {page === "Psychology" && <PsychologyPage lessons={filteredLessons} search={search} openAI={() => choosePage("AI Assistant")} />}
+          {page === "Psychology" && <PsychologyPage lessons={filteredLessons} search={search} />}
           {page === "Journal" && <JournalPage value={journalText} onChange={setJournalText} onSave={saveJournal} entries={journalEntries} />}
           {page === "Growth" && <GrowthPage goals={goals} value={goal} onChange={setGoal} onAdd={addGoal} completed={completed} />}
-          {page === "AI Assistant" && <AIPage chat={chat} value={chatText} onChange={setChatText} onSend={sendMessage} onClear={() => setChat([])} companionStyle={companionStyle} setCompanionStyle={setCompanionStyle} />}
+          {page === "AI Assistant" && <AIPage />}
           {page === "Profile" && <ProfilePage openPage={choosePage} completed={completed} />}
           {page === "Support" && <SupportPage />}
           <footer className="mobile-footer"><ShieldCheck size={14} /> Your wellbeing matters. Take what helps; leave what doesn’t.</footer>
@@ -527,12 +493,74 @@ function VideoPage({ openPsychology }: { openPsychology: () => void }) {
   </section>;
 }
 
-function PsychologyPage({ lessons: items, search, openAI }: { lessons: typeof lessons; search: string; openAI: () => void }) {
+function PsychologyPage({ lessons: items, search }: { lessons: typeof lessons; search: string }) {
+  const [selectedLesson, setSelectedLesson] = useState<(typeof lessons)[number] | null>(null);
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [apiReady, setApiReady] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/health")
+      .then(async (response) => {
+        if (!response.ok) throw new Error("The AI service is unavailable.");
+        const status: unknown = await response.json();
+        if (typeof status !== "object" || status === null || !("configured" in status)) {
+          throw new Error("The AI service returned an invalid status.");
+        }
+        if (active) setApiReady(status.configured === true);
+      })
+      .catch(() => {
+        if (active) setApiReady(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function askQuestion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = question.trim();
+    if (!selectedLesson || !text || loading) return;
+    setLoading(true);
+    setNotice("");
+    setAnswer("");
+    setQuestion("");
+    try {
+      const response = await fetch("/api/psychology/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: selectedLesson.title, question: text }),
+      });
+      const result: unknown = await response.json();
+      const reply = getApiReply(result);
+      if (!response.ok || !reply) {
+        const message = getApiError(result) ?? "The education service could not answer right now. Please try again.";
+        throw new Error(message);
+      }
+      setAnswer(reply);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "The education service could not answer right now.");
+      setQuestion(text);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return <section className="page-content">
-    <PageHeader kicker="PSYCHOLOGY & WELLBEING" title="Explore, at your own pace" description="Thoughtful topics about emotions, boundaries, confidence, and relationships. This is general education, not professional care." />
-    <div className="library-banner"><div className="library-icon"><BookOpen size={23} /></div><div><strong>A space to learn, not to get everything right.</strong><p>These are demo learning cards, created for this prototype. Educational content needs professional review before publication.</p></div></div>
+    <PageHeader kicker="PSYCHOLOGY EDUCATION" title="Explore, at your own pace" description="Learn about psychological concepts and theories. This area is for education only; it does not offer personal advice, diagnosis, or treatment." />
+    <div className="library-banner"><div className="library-icon"><BookOpen size={23} /></div><div><strong>Learning theory, not assessing people.</strong><p>Choose a topic to read a short overview and ask general educational questions. Keep this separate from personal support; responses are AI-generated and should be checked against reliable sources.</p></div></div>
     {search && <p className="search-result-label">{items.length} {items.length === 1 ? "resource" : "resources"} match “{search}”</p>}
-    {items.length ? <div className="library-grid">{items.map((lesson) => <article className="library-card" key={lesson.title}><div className={`library-art ${lesson.tint}`}><span>{lesson.icon}</span><span className="lesson-duration">{lesson.duration}</span></div><div className="library-card-body"><span className="section-kicker">{lesson.category}</span><h3>{lesson.title}</h3><p>A short reflection and learning activity you can explore whenever it feels right.</p><button className="plain-link" onClick={openAI}>Explore this topic <ArrowRight size={14} /></button></div></article>)}</div> : <div className="empty-state"><Search size={24} /><h3>No lessons found</h3><p>Try a different search term.</p></div>}
+    {items.length ? <div className="library-grid">{items.map((lesson) => <article className="library-card" key={lesson.title}><div className={`library-art ${lesson.tint}`}><span>{lesson.icon}</span><span className="lesson-duration">{lesson.duration}</span></div><div className="library-card-body"><span className="section-kicker">{lesson.category}</span><h3>{lesson.title}</h3><p>{lesson.overview}</p><button className="plain-link" onClick={() => { setSelectedLesson(lesson); setAnswer(""); setNotice(""); setQuestion(""); }}>Study this topic <ArrowRight size={14} /></button></div></article>)}</div> : <div className="empty-state"><Search size={24} /><h3>No lessons found</h3><p>Try a different search term.</p></div>}
+    {selectedLesson && <section className="psychology-study panel">
+      <div className="section-title-row"><div><span className="section-kicker">{selectedLesson.category}</span><h2>{selectedLesson.title}</h2></div><button className="skip-button" type="button" onClick={() => { setSelectedLesson(null); setAnswer(""); setNotice(""); }}>Close topic</button></div>
+      <p>{selectedLesson.overview}</p>
+      <div className="ai-disclaimer"><span className="mini-icon lavender"><BookOpen size={17} /></span><p><strong>Educational Q&amp;A only</strong><br />Ask about concepts, research, or terminology in this topic. For personal concerns, talk with a trusted person or qualified professional; this tutor cannot assess individual situations.</p></div>
+      {apiReady === false && <p className="inline-notice">Psychology Q&amp;A is offline until the backend is running and an OpenAI API key is configured privately.</p>}
+      {answer && <div className="psychology-answer" aria-live="polite"><strong>Educational explanation</strong><p>{answer}</p></div>}
+      {notice && <p className="inline-notice" role="alert">{notice}</p>}
+      <form className="chat-composer" onSubmit={askQuestion}><input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={1000} placeholder="Ask a general question about this topic..." aria-label={`Ask an educational question about ${selectedLesson.title}`} /><button type="submit" disabled={!question.trim() || loading || apiReady === false} aria-label="Ask about this psychology topic">{loading ? "…" : <Send size={17} />}</button></form>
+    </section>}
   </section>;
 }
 
@@ -571,41 +599,105 @@ function GrowthPage({ goals, value, onChange, onAdd, completed }: { goals: strin
   </section>;
 }
 
-function AIPage({
-  chat,
-  value,
-  onChange,
-  onSend,
-  onClear,
-  companionStyle,
-  setCompanionStyle,
-}: {
-  chat: { from: "you" | "guide"; text: string }[];
-  value: string;
-  onChange: (value: string) => void;
-  onSend: (event: FormEvent<HTMLFormElement>) => void;
-  onClear: () => void;
-  companionStyle: CompanionStyle;
-  setCompanionStyle: (style: CompanionStyle) => void;
-}) {
+function AIPage() {
   const [notice, setNotice] = useState("");
+  const [value, setValue] = useState("");
+  const [chat, setChat] = useState<{ from: "you" | "guide"; text: string }[]>([]);
+  const [companionStyle, setCompanionStyle] = useState<CompanionStyle>("sister");
+  const [loading, setLoading] = useState(false);
+  const [apiStatus, setApiStatus] = useState<"checking" | "ready" | "unconfigured" | "offline">("checking");
   const promptIdeas = ["Help me organize my thoughts", "Teach me about healthy boundaries", "Help me choose a small goal"];
   const selectedStyle = companionStyles.find((style) => style.id === companionStyle) ?? companionStyles[0];
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/health")
+      .then(async (response) => {
+        if (!response.ok) throw new Error("The AI service is unavailable.");
+        const status: unknown = await response.json();
+        if (typeof status !== "object" || status === null || !("configured" in status)) {
+          throw new Error("The AI service returned an invalid status.");
+        }
+        if (active) setApiStatus(status.configured === true ? "ready" : "unconfigured");
+      })
+      .catch(() => {
+        if (active) setApiStatus("offline");
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = value.trim();
+    if (!text || loading) return;
+    if (isCrisisMessage(text)) {
+      setChat((messages) => [
+        ...messages,
+        { from: "you", text },
+        { from: "guide", text: "I’m sorry you’re facing something this difficult. I’m an AI and can’t provide crisis support. Please contact local emergency services or a trusted adult/person nearby now, and tell them clearly that you may not be safe. If you can, stay with someone you trust. I can’t contact help for you." },
+      ]);
+      setValue("");
+      setNotice("");
+      return;
+    }
+    if (apiStatus !== "ready") return;
+    const conversation = [...chat, { from: "you" as const, text }];
+    setChat(conversation);
+    setValue("");
+    setNotice("");
+    setLoading(true);
+    try {
+      const response = await fetch("/api/companion/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          style: companionStyle,
+          messages: conversation.slice(-8).map((message) => ({
+            role: message.from === "you" ? "user" : "assistant",
+            content: message.text,
+          })),
+        }),
+      });
+      const result: unknown = await response.json();
+      const reply = getApiReply(result);
+      if (!response.ok || !reply) {
+        const message = getApiError(result) ?? "The companion couldn’t respond. Please try again.";
+        throw new Error(message);
+      }
+      setChat((messages) => [...messages, { from: "guide", text: reply }]);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "The companion couldn’t respond. Please try again.");
+      setValue(text);
+      setChat((messages) => messages.slice(0, -1));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const availabilityMessage = apiStatus === "checking"
+    ? "Checking the private AI service..."
+    : apiStatus === "ready"
+      ? "Messages are sent to OpenAI through this app’s server. They are not saved by this app. Don’t share sensitive details."
+      : apiStatus === "unconfigured"
+        ? "ChatGPT is not configured yet. Add an OpenAI API key to the server environment to enable replies."
+        : "The AI backend is offline. Start the server and configure its private OpenAI API key to enable replies.";
+
   return <section className="page-content">
-    <PageHeader kicker="A SPACE TO REFLECT" title="Your AI companion" description="Choose a supportive conversation style and send a message. The current demo uses scripted replies—not ChatGPT—and isn’t a therapist or emergency service." />
+    <PageHeader kicker="SUPPORTIVE CONVERSATION" title="Your AI companion" description="Use this space to reflect, organize your thoughts, or consider a small next step. It is not a therapist, clinician, or emergency service." />
     <div className="companion-picker">
       <div className="companion-picker-heading"><span className="section-kicker">CHOOSE A CONVERSATION STYLE</span><p>These are AI styles, not real people or replacements for people you trust.</p></div>
       <div className="companion-options">{companionStyles.map((style) => <button key={style.id} className={`companion-option ${companionStyle === style.id ? "active" : ""}`} onClick={() => setCompanionStyle(style.id)} aria-pressed={companionStyle === style.id}><span>{style.emoji}</span><strong>{style.name}</strong><small>{style.description}</small></button>)}</div>
     </div>
-    <div className="ai-disclaimer"><span className="mini-icon lavender"><Sparkles size={17} /></span><p><strong>Demo replies — ChatGPT isn’t connected yet.</strong><br />Messages stay in this page session and aren’t sent to an AI service. Please don’t share personal or sensitive details.</p></div>
+    <div className="ai-disclaimer"><span className="mini-icon lavender"><Sparkles size={17} /></span><p><strong>AI companion, not professional or crisis care.</strong><br />{availabilityMessage} OpenAI processes requests under your API account’s data terms. For immediate danger, contact local emergency services or a trusted adult nearby.</p></div>
     <div className="chat-window" aria-live="polite">
-      <div className="chat-companion-label"><span className="chat-avatar">{selectedStyle.emoji}</span><div><strong>{selectedStyle.name} style</strong><small>Supportive demo companion</small></div></div>
-      {!chat.length && <div className="chat-message guide-message"><span className="chat-avatar"><Sparkles size={17} /></span><p>Hi Sarah. I’m your {selectedStyle.name.toLowerCase()}-style demo companion. What would feel helpful to talk about?</p></div>}
+      <div className="chat-companion-label"><span className="chat-avatar">{selectedStyle.emoji}</span><div><strong>{selectedStyle.name} style</strong><small>AI-generated supportive conversation</small></div></div>
+      {!chat.length && <div className="chat-message guide-message"><span className="chat-avatar"><Sparkles size={17} /></span><p>Hi. I can listen and help you reflect. What would feel helpful to talk about?</p></div>}
       {chat.map((message, index) => <div className={`chat-message ${message.from === "you" ? "user-message" : "guide-message"}`} key={index}>{message.from === "guide" && <span className="chat-avatar"><Sparkles size={17} /></span>}<p>{message.text}</p></div>)}
-      {!chat.length && <div className="suggested-prompts"><span>TRY A PROMPT</span>{promptIdeas.map((prompt) => <button key={prompt} onClick={() => onChange(prompt)}>{prompt} <ArrowRight size={13} /></button>)}</div>}
+      {loading && <div className="chat-message guide-message"><span className="chat-avatar"><Sparkles size={17} /></span><p>Thinking…</p></div>}
+      {!chat.length && <div className="suggested-prompts"><span>TRY A PROMPT</span>{promptIdeas.map((prompt) => <button key={prompt} onClick={() => setValue(prompt)}>{prompt} <ArrowRight size={13} /></button>)}</div>}
     </div>
-    <form className="chat-composer" onSubmit={onSend}><input value={value} onChange={(event) => onChange(event.target.value)} placeholder="Write a general topic (avoid sensitive details)..." aria-label="Message the demo companion" /><button type="submit" disabled={!value.trim()} aria-label="Send message"><Send size={17} /></button></form>
-    <button className="clear-chat" onClick={() => { onClear(); setNotice("Conversation cleared from this page."); }}>Clear conversation</button>{notice && <span className="inline-notice">{notice}</span>}
+    <form className="chat-composer" onSubmit={sendMessage}><input value={value} onChange={(event) => setValue(event.target.value)} maxLength={1200} placeholder="Share only what you’re comfortable sending..." aria-label="Message the AI companion" /><button type="submit" disabled={!value.trim() || loading || (apiStatus !== "ready" && !isCrisisMessage(value))} aria-label="Send message">{loading ? "…" : <Send size={17} />}</button></form>
+    <button className="clear-chat" onClick={() => { setChat([]); setNotice("Conversation cleared from this page."); }}>Clear conversation</button>{notice && <span className="inline-notice" role="alert">{notice}</span>}
   </section>;
 }
 

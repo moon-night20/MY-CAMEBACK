@@ -702,3 +702,17 @@ body { background: #fff7fb; color: #382432; }
   .video-frame { aspect-ratio: 9 / 11; }
   .video-caption h2 { font-size: 22px; }
 }
+
+.psychology-study { display: flex; flex-direction: column; gap: 12px; }
+.psychology-study > p, .psychology-answer p { color: #756a78; font-size: 11px; line-height: 1.7; margin: 0; }
+.psychology-study .section-title-row { align-items: flex-start; }
+.psychology-study .section-title-row h2 { margin: 5px 0 0; font: 500 20px/1.3 "Playfair Display",serif; }
+.psychology-study .chat-composer input { font-size: 11px; }
+.psychology-study .chat-composer button { font-size: 11px; }
+.psychology-answer { padding: 14px; border: 1px solid #efe4ed; border-radius: 11px; background: #fff; }
+.psychology-answer strong { display: block; margin-bottom: 6px; color: #493643; font-size: 11px; }
+.psychology-study .inline-notice { color: #77536a; font-size: 10px; line-height: 1.5; }
+@media (max-width: 760px) {
+  .psychology-study { padding: 13px; }
+  .psychology-study .section-title-row h2 { font-size: 17px; }
+}
