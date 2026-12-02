@@ -50,17 +50,17 @@ Restart the backend after changing `.env`. The key must remain server-side; neve
 - **Video:** Browse short inspirational captions with a nature video and native playback controls.
 - **AI Assistant:** ChatGPT-powered supportive reflection in three conversation styles. This is not therapy, diagnosis, medical advice, or crisis response.
 - **Psychology:** Search four introductory topics and ask separate, general educational questions about the concepts. The education tutor is not a personal adviser or clinician.
-- **Profile:** View the prototype profile.
+- **Profile:** Edit the display name and introduction, choose a profile photo from your device, and see your recent posts and reposts.
 - **Journal:** Write private reflections in the current page session.
 - **Growth:** Set personal intentions and review suggested activities.
 - **Support:** Review the support and safety information. Location-specific support contacts are not configured.
-- **Community feed:** Create posts, react, and comment. Feed data is stored in this browser's local storage.
+- **Community feed:** Create text or photo posts, react, comment, repost, and remove your own posts. Search finds community posts and learning topics. Profile photos and feed data are stored in this browser's local storage.
 
 The layout adapts to different screen sizes. The app does not require an account. Each AI request is sent to the backend and then to OpenAI; conversation history is held in page memory only and is not stored in an app database. The companion sends at most the eight most recent messages; Psychology sends only the selected topic and the current question.
 
 ## Data and privacy
 
-The app has an API backend but no account system or database. Community feed posts, reactions, and comments are saved in local storage in the browser you are using; they are not uploaded or shared with other people. Journal entries, goals, check-ins, and AI conversation history are held in page memory and are not saved as a user account. Clearing browser storage removes saved feed data. AI messages leave your browser and are processed by OpenAI using the API account's applicable data controls and terms. The server does not intentionally log message contents.
+The app has an API backend but no account system or database. Profile details and photos, community posts, attached photos, reactions, and comments are saved in local storage in the browser you are using; they are not uploaded or shared with other people. Images are resized in your browser before saving. Local browser storage has limited capacity; if it fills up, the app will show a save error. Journal entries, goals, check-ins, and AI conversation history are held in page memory and are not saved as a user account. Clearing browser storage removes locally saved profile/feed data. AI messages leave your browser and are processed by OpenAI using the API account's applicable data controls and terms. The server does not intentionally log message contents.
 
 Avoid entering real names, contact details, health information, or other sensitive or identifying content. AI systems can make mistakes. Neither feature is a therapist, cannot provide emergency support, and should not be relied on in a crisis. If you may be in immediate danger, contact local emergency services or a trusted person nearby. The companion includes a basic emergency-language response, but this is not monitoring, risk assessment, or a substitute for human support.
 
