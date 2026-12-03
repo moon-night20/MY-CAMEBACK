@@ -36,6 +36,7 @@ import {
   UserRound,
   Video,
 } from "lucide-react";
+import PsychologyJourney from "./PsychologyJourney";
 
 type Page = "Home" | "Video" | "AI Assistant" | "Psychology" | "Profile" | "Journal" | "Growth" | "Support";
 type Mood = { name: string; emoji: string };
@@ -589,7 +590,7 @@ function App() {
             />
           )}
           {page === "Video" && <VideoPage openPsychology={() => choosePage("Psychology")} />}
-          {page === "Psychology" && <PsychologyPage lessons={filteredLessons} search={search} />}
+          {page === "Psychology" && <PsychologyJourney learning={<PsychologyLearning lessons={filteredLessons} search={search} />} onOpenCompanion={() => choosePage("AI Assistant")} />}
           {page === "Journal" && <JournalPage value={journalText} onChange={setJournalText} onSave={saveJournal} entries={journalEntries} />}
           {page === "Growth" && <GrowthPage goals={goals} value={goal} onChange={setGoal} onAdd={addGoal} completed={completed} />}
           {page === "AI Assistant" && <AIPage />}
@@ -754,7 +755,7 @@ function VideoPage({ openPsychology }: { openPsychology: () => void }) {
   </section>;
 }
 
-function PsychologyPage({ lessons: items, search }: { lessons: typeof lessons; search: string }) {
+function PsychologyLearning({ lessons: items, search }: { lessons: typeof lessons; search: string }) {
   const [selectedLesson, setSelectedLesson] = useState<(typeof lessons)[number] | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
@@ -817,7 +818,7 @@ function PsychologyPage({ lessons: items, search }: { lessons: typeof lessons; s
 
   return <section className="page-content">
     <PageHeader kicker="PSYCHOLOGY EDUCATION" title="Explore, at your own pace" description="Learn about psychological concepts and theories. This area is for education only; it does not offer personal advice, diagnosis, or treatment." />
-    <div className="library-banner"><div className="library-icon"><BookOpen size={23} /></div><div><strong>Learning theory, not assessing people.</strong><p>Choose a topic to read a short overview and ask general educational questions. Keep this separate from personal support; responses are AI-generated and should be checked against reliable sources.</p></div></div>
+    <div className="library-banner"><div className="library-icon"><BookOpen size={23} /></div><div><strong>Learning theory, not assessing people.</strong><p>These introductory demo materials have not been professionally reviewed. Choose a topic to read an overview and ask general educational questions; check answers against reliable sources. This is not personal advice or clinical care.</p></div></div>
     {search && <p className="search-result-label">{items.length} {items.length === 1 ? "resource" : "resources"} match “{search}”</p>}
     {items.length ? <div className="library-grid">{items.map((lesson) => <article className="library-card" key={lesson.title}><div className={`library-art ${lesson.tint}`}><span>{lesson.icon}</span><span className="lesson-duration">{lesson.duration}</span></div><div className="library-card-body"><span className="section-kicker">{lesson.category}</span><h3>{lesson.title}</h3><p>{lesson.overview}</p><button className="plain-link" onClick={() => { setSelectedLesson(lesson); setAnswer(""); setAnswerIsOffline(false); setNotice(""); setQuestion(""); }}>Study this topic <ArrowRight size={14} /></button></div></article>)}</div> : <div className="empty-state"><Search size={24} /><h3>No lessons found</h3><p>Try a different search term.</p></div>}
     {selectedLesson && <section className="psychology-study panel">
