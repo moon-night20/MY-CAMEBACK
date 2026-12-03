@@ -113,5 +113,5 @@ export async function registerWithEmail(input: {
     }
     throw new Error("Account registration could not be completed. Check your details and try again.");
   }
-  return { needsEmailConfirmation: !data.session };
+  return { needsEmailConfirmation: !data.session, session: data.session };
 }

@@ -105,14 +105,34 @@ export default function AccountGate({ children }: Props) {
     if (error) setProfileError("You could not be signed out. Please try again.");
   }
 
+  async function openRegisteredAccount(userId: string) {
+    setBusy(true);
+    setProfile(null);
+    setProfileError("");
+    setSession({ user: { id: userId } });
+    try {
+      const nextProfile = await fetchMemberProfile(userId);
+      setProfile(nextProfile);
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : "Your new account profile could not be loaded.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!supabase) return <AuthPage configured={false} />;
   if (busy) return <div className="account-loading"><span className="journey-header-icon"><Heart size={23} /></span><p>Opening your private space…</p></div>;
   if (session && profile) return <>{children({ userId: session.user.id, profile }, signOut)}</>;
   if (session && profileError) return <AuthPage profileError={profileError} onSignOut={signOut} />;
-  return <AuthPage />;
+  return <AuthPage onRegistered={openRegisteredAccount} />;
 }
 
-function AuthPage({ configured = true, profileError = "", onSignOut }: { configured?: boolean; profileError?: string; onSignOut?: () => void }) {
+function AuthPage({ configured = true, profileError = "", onSignOut, onRegistered }: {
+  configured?: boolean;
+  profileError?: string;
+  onSignOut?: () => void;
+  onRegistered?: (userId: string) => Promise<void>;
+}) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
@@ -157,7 +177,7 @@ function AuthPage({ configured = true, profileError = "", onSignOut }: { configu
         await loginWithUsername(normalizedUsername, password);
       } else {
         if (fullName.trim().length < 2) throw new Error("Enter a name with at least 2 characters.");
-        await registerWithEmail({
+        const registration = await registerWithEmail({
           email: email.trim().toLowerCase(),
           password,
           username: normalizedUsername,
@@ -166,7 +186,11 @@ function AuthPage({ configured = true, profileError = "", onSignOut }: { configu
           avatarData,
         });
         setPassword("");
-        setNotice("Registration received. Check your email for the confirmation link, then sign in with your username and password.");
+        if (registration.session) {
+          await onRegistered?.(registration.session.user.id);
+          return;
+        }
+        setNotice("Registration received. Check your email and open the confirmation link to continue into MY COMEBACK. If the link doesn’t sign you in automatically, return here and sign in with your username and password.");
         setMode("login");
       }
     } catch (submitError) {

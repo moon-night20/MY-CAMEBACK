@@ -34,7 +34,7 @@ Before using the app, complete the Supabase account setup below and add the cred
 
 ### Configure member accounts (required)
 
-Accounts use Supabase Auth and Postgres. Registration asks for a display name, unique username, email, password, optional profile photo, and optional About Me. Users confirm their email and then sign in with username and password. The sign-in API performs the username-to-email lookup on the server and never returns the stored email as a lookup result.
+Accounts use Supabase Auth and Postgres. Registration asks for a display name, unique username, email, password, optional profile photo, and optional About Me. When email confirmation is disabled, successful registration signs the user in and opens MY COMEBACK immediately. When confirmation is enabled, opening the email confirmation link creates the session and opens the platform; the user can sign in with username and password if needed. The sign-in API performs the username-to-email lookup on the server and never returns the stored email as a lookup result.
 
 1. Create a Supabase project.
 2. In the Supabase SQL Editor, run [`supabase/migrations/20261203000000_create_member_profiles.sql`](./supabase/migrations/20261203000000_create_member_profiles.sql).
