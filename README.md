@@ -49,7 +49,7 @@ Restart the backend after changing `.env`. The key must remain server-side; neve
 - **Home:** Choose a mood, add an optional check-in note, and explore suggested daily activities and progress.
 - **Video:** Browse short inspirational captions with a nature video and native playback controls.
 - **Companion:** Instant guided reflection in three conversation styles, running locally in the browser with no API key or network request. Replies use simple prompts and are not generated AI. This is not therapy, diagnosis, medical advice, or crisis response.
-- **Psychology:** Search four introductory topics and ask separate, general educational questions about the concepts. Uses generated answers when configured; offline, it returns the saved topic overview rather than inventing an answer. The education tutor is not a personal adviser or clinician.
+- **Psychology:** An in-page dashboard with overview, psychologist guidance, personal support notes, a seven-category Healing & Growth Journey, learning, optional practice, reflections, and safety information. Activities can be started, saved, explored, skipped, and rated; users can record optional wins, weekly reflections, and interests. Journey data is stored in this browser only. The existing educational Q&A remains under **My Learning**.
 - **Profile:** Edit the display name and introduction, choose a profile photo from your device, and see your recent posts and reposts.
 - **Journal:** Write private reflections in the current page session.
 - **Growth:** Set personal intentions and review suggested activities.
@@ -58,9 +58,11 @@ Restart the backend after changing `.env`. The key must remain server-side; neve
 
 The layout adapts to different screen sizes. The app does not require an account. When the optional Psychology AI service is configured, each Psychology question is sent to the backend and then to OpenAI. Companion messages and replies are handled locally in the browser and are not sent to an AI provider. Chat history is held in page memory only and is not stored in an app database.
 
+The Psychology journey is a front-end demonstration, not a clinical service. Its sample activities and lessons have not been professionally reviewed, and the app has no psychologist directory, appointments, assigned professionals, clinical support plans, administrator content review, or database-backed user accounts. Support-plan entries are personal notes only, not clinician recommendations. Journey entries persist in browser local storage without encryption; anyone with access to that browser profile may be able to view them. Avoid entering sensitive information and use the in-app clear-data control when needed. This demo is not ready for public use by minors.
+
 ## Data and privacy
 
-The app has an API backend but no account system or database. Profile details and photos, community posts, attached photos, reactions, and comments are saved in local storage in the browser you are using; they are not uploaded or shared with other people. Images are resized in your browser before saving. Local browser storage has limited capacity; if it fills up, the app will show a save error. Journal entries, goals, check-ins, and chat history are held in page memory and are not saved as a user account. Clearing browser storage removes locally saved profile/feed data. Companion messages stay in your browser. Psychology questions leave your browser only when the optional AI service is configured, and are processed under the API account's applicable data controls and terms. The server does not intentionally log message contents.
+The app has an API backend but no account system or database. Profile details and photos, community posts, attached photos, reactions, and comments are saved in local storage in the browser you are using; they are not uploaded or shared with other people. Images are resized in your browser before saving. Local browser storage has limited capacity; if it fills up, the app will show a save error. Journal entries, goals, check-ins, and chat history are held in page memory and are not saved as a user account. Psychology journey interests, activity records, personal wins, support-plan notes, and weekly reflections are saved in local storage without encryption; they are not sent to a psychologist or AI provider. Clearing browser storage removes locally saved profile/feed data; the Psychology page also has a control to clear its journey data. Companion messages stay in your browser. Psychology questions leave your browser only when the optional AI service is configured, and are processed under the API account's applicable data controls and terms. The server does not intentionally log message contents.
 
 Avoid entering real names, contact details, health information, or other sensitive or identifying content. AI systems can make mistakes. Neither feature is a therapist, cannot provide emergency support, and should not be relied on in a crisis. If you may be in immediate danger, contact local emergency services or a trusted person nearby. The companion includes a basic emergency-language response, but this is not monitoring, risk assessment, or a substitute for human support.
 
@@ -114,6 +116,7 @@ public/                  Static assets served as-is
     gentle-growth.mp4    Inspirational flower video
 src/
   App.tsx                App views and front-end interactions
+  PsychologyJourney.tsx  Psychology dashboard and local journey activities
   main.tsx               React entry point
   styles.css             Responsive styles
 server/
