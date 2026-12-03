@@ -4,11 +4,14 @@ import { rateLimit } from "express-rate-limit";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAiRouter } from "./ai.js";
+import { createUsernameLoginHandler } from "./auth.js";
 
 const serverDirectory = path.dirname(fileURLToPath(import.meta.url));
 
-export function createApp({ client, configured, model, production = false } = {}) {
+export function createApp({ client, configured, model, production = false, authOptions } = {}) {
   const app = express();
+  const usernameLoginHandler = createUsernameLoginHandler(authOptions);
+  const supabaseOrigin = process.env.SUPABASE_URL ? new URL(process.env.SUPABASE_URL).origin : null;
   app.disable("x-powered-by");
   app.use(helmet({
     contentSecurityPolicy: production ? {
@@ -19,7 +22,7 @@ export function createApp({ client, configured, model, production = false } = {}
         fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
         imgSrc: ["'self'", "data:"],
         mediaSrc: ["'self'"],
-        connectSrc: ["'self'"],
+        connectSrc: ["'self'", ...(supabaseOrigin ? [supabaseOrigin] : [])],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         frameAncestors: ["'none'"],
@@ -27,6 +30,13 @@ export function createApp({ client, configured, model, production = false } = {}
       },
     } : false,
   }));
+  app.post("/api/auth/login", express.json({ limit: "4kb", strict: true }), rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 8,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: "Too many sign-in attempts. Please wait and try again." },
+  }), usernameLoginHandler);
   app.use("/api", express.json({ limit: "8kb", strict: true }));
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok", configured: Boolean(configured && client) });

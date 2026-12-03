@@ -37,6 +37,7 @@ import {
   Video,
 } from "lucide-react";
 import PsychologyJourney from "./PsychologyJourney";
+import { updateMemberProfile, type AccountProfile } from "./auth";
 
 type Page = "Home" | "Video" | "AI Assistant" | "Psychology" | "Profile" | "Journal" | "Growth" | "Support";
 type Mood = { name: string; emoji: string };
@@ -171,8 +172,7 @@ const initialPosts: FeedPost[] = [
 ];
 
 const feedStorageKey = "my-comeback-community-feed-v1";
-const profileStorageKey = "my-comeback-profile-v1";
-const defaultProfile: UserProfile = { name: "Sarah Morgan", bio: "Taking things one step at a time.", photo: null };
+const feedStorageKeyFor = (userId: string) => `${feedStorageKey}:${userId}`;
 
 function initialsFor(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "S";
@@ -182,31 +182,7 @@ function ProfileAvatar({ name, photo, className = "" }: { name: string; photo: s
   return <span className={`avatar ${className}`}>{photo ? <img src={photo} alt={`${name} profile`} /> : initialsFor(name)}</span>;
 }
 
-function isProfile(value: unknown): value is UserProfile {
-  if (typeof value !== "object" || value === null) return false;
-  const profile = value as Record<string, unknown>;
-  return typeof profile.name === "string"
-    && profile.name.trim().length > 0
-    && profile.name.length <= 60
-    && typeof profile.bio === "string"
-    && profile.bio.length <= 160
-    && (profile.photo === null || (typeof profile.photo === "string" && profile.photo.startsWith("data:image/")));
-}
-
-function loadProfile(): { profile: UserProfile; notice: string } {
-  try {
-    const saved = window.localStorage.getItem(profileStorageKey);
-    if (!saved) return { profile: defaultProfile, notice: "" };
-    const parsed: unknown = JSON.parse(saved);
-    if (!isProfile(parsed)) throw new Error("Saved profile has an invalid format.");
-    return { profile: parsed, notice: "" };
-  } catch (error) {
-    console.error("Unable to load saved profile.", error);
-    return { profile: defaultProfile, notice: "Your saved profile couldn’t be loaded. Updates may not persist in this browser." };
-  }
-}
-
-async function resizeImage(file: File): Promise<string> {
+async function resizeImage(file: File, maxDimension = 1200, maxDataUrlLength = 900_000): Promise<string> {
   if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
     throw new Error("Choose a JPEG, PNG, WebP, or GIF image.");
   }
@@ -219,7 +195,7 @@ async function resizeImage(file: File): Promise<string> {
     if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth > 10000 || image.naturalHeight > 10000) {
       throw new Error("This image has unsupported dimensions.");
     }
-    const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -229,7 +205,7 @@ async function resizeImage(file: File): Promise<string> {
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
-    if (dataUrl.length > 900_000) throw new Error("This image could not be compressed small enough. Try a smaller photo.");
+    if (dataUrl.length > maxDataUrlLength) throw new Error("This image could not be compressed small enough. Try a smaller photo.");
     return dataUrl;
   } finally {
     URL.revokeObjectURL(imageUrl);
@@ -265,9 +241,9 @@ function isFeedPost(value: unknown): value is FeedPost {
     && (post.repostOf === undefined || isRepostOrigin(post.repostOf));
 }
 
-function loadFeedPosts(profileName: string): { posts: FeedPost[]; notice: string } {
+function loadFeedPosts(profileName: string, storageKey: string): { posts: FeedPost[]; notice: string } {
   try {
-    const saved = window.localStorage.getItem(feedStorageKey);
+    const saved = window.localStorage.getItem(storageKey);
     if (!saved) return { posts: initialPosts, notice: "" };
     const parsed: unknown = JSON.parse(saved);
     if (!Array.isArray(parsed) || !parsed.every(isFeedPost)) {
@@ -292,11 +268,14 @@ const navigation: { name: Page; icon: typeof Home }[] = [
   { name: "Profile", icon: UserRound },
 ];
 
-function App() {
+function App({ accountUserId, accountProfile, onSignOut }: { accountUserId: string; accountProfile: AccountProfile; onSignOut: () => void }) {
   const [page, setPage] = useState<Page>("Home");
-  const [savedProfileState] = useState(loadProfile);
-  const [profile, setProfile] = useState(savedProfileState.profile);
-  const [profileNotice, setProfileNotice] = useState(savedProfileState.notice);
+  const [profile, setProfile] = useState<UserProfile>(() => ({
+    name: accountProfile.full_name,
+    bio: accountProfile.about_me,
+    photo: accountProfile.avatar_data,
+  }));
+  const [profileNotice, setProfileNotice] = useState("");
   const [selectedMood, setSelectedMood] = useState<string | null>(null);
   const [moodNote, setMoodNote] = useState("");
   const [moodSaved, setMoodSaved] = useState(false);
@@ -307,7 +286,7 @@ function App() {
   const [goal, setGoal] = useState("");
   const [goals, setGoals] = useState<string[]>(["Make time to learn something new"]);
   const [search, setSearch] = useState("");
-  const [savedFeedState] = useState(() => loadFeedPosts(profile.name));
+  const [savedFeedState] = useState(() => loadFeedPosts(profile.name, feedStorageKeyFor(accountUserId)));
   const [feedPosts, setFeedPosts] = useState(savedFeedState.posts);
   const [postText, setPostText] = useState("");
   const [postImage, setPostImage] = useState<string | null>(null);
@@ -320,22 +299,27 @@ function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(feedStorageKey, JSON.stringify(feedPosts));
+      window.localStorage.setItem(feedStorageKeyFor(accountUserId), JSON.stringify(feedPosts));
     } catch (error) {
       console.error("Unable to save community posts on this device.", error);
       setFeedNotice("Your post couldn’t be saved on this device. Check your browser storage settings.");
     }
-  }, [feedPosts]);
+  }, [feedPosts, accountUserId]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(profileStorageKey, JSON.stringify(profile));
-      setProfileNotice("");
-    } catch (error) {
-      console.error("Unable to save profile on this device.", error);
-      setProfileNotice("Your profile couldn’t be saved. Try a smaller photo or check browser storage.");
-    }
-  }, [profile]);
+    let active = true;
+    updateMemberProfile(accountUserId, {
+      full_name: profile.name,
+      about_me: profile.bio,
+      avatar_data: profile.photo,
+    }).then(() => {
+      if (active) setProfileNotice("");
+    }).catch((error: unknown) => {
+      console.error("Unable to save account profile.", error);
+      if (active) setProfileNotice(error instanceof Error ? error.message : "Your profile could not be saved to your account.");
+    });
+    return () => { active = false; };
+  }, [accountUserId, profile]);
 
   function choosePage(nextPage: Page) {
     setPage(nextPage);
@@ -453,7 +437,7 @@ function App() {
 
   async function updateProfilePhoto(file: File) {
     try {
-      const photo = await resizeImage(file);
+      const photo = await resizeImage(file, 320, 230_000);
       setProfile((current) => ({ ...current, photo }));
       setProfileNotice("Your profile photo was updated.");
     } catch (error) {
@@ -590,11 +574,11 @@ function App() {
             />
           )}
           {page === "Video" && <VideoPage openPsychology={() => choosePage("Psychology")} />}
-          {page === "Psychology" && <PsychologyJourney learning={<PsychologyLearning lessons={filteredLessons} search={search} />} onOpenCompanion={() => choosePage("AI Assistant")} />}
+          {page === "Psychology" && <PsychologyJourney userId={accountUserId} learning={<PsychologyLearning lessons={filteredLessons} search={search} />} onOpenCompanion={() => choosePage("AI Assistant")} />}
           {page === "Journal" && <JournalPage value={journalText} onChange={setJournalText} onSave={saveJournal} entries={journalEntries} />}
           {page === "Growth" && <GrowthPage goals={goals} value={goal} onChange={setGoal} onAdd={addGoal} completed={completed} />}
           {page === "AI Assistant" && <AIPage />}
-          {page === "Profile" && <ProfilePage openPage={choosePage} completed={completed} profile={profile} setProfile={setProfile} profileNotice={profileNotice} onPhotoSelected={updateProfilePhoto} posts={feedPosts} />}
+          {page === "Profile" && <ProfilePage openPage={choosePage} completed={completed} profile={profile} username={accountProfile.username} setProfile={setProfile} profileNotice={profileNotice} onPhotoSelected={updateProfilePhoto} posts={feedPosts} onSignOut={onSignOut} />}
           {page === "Support" && <SupportPage />}
           <footer className="mobile-footer"><ShieldCheck size={14} /> Your wellbeing matters. Take what helps; leave what doesn’t.</footer>
         </main>
@@ -837,18 +821,22 @@ function ProfilePage({
   openPage,
   completed,
   profile,
+  username,
   setProfile,
   profileNotice,
   onPhotoSelected,
   posts,
+  onSignOut,
 }: {
   openPage: (page: Page) => void;
   completed: number;
   profile: UserProfile;
+  username: string;
   setProfile: (update: (profile: UserProfile) => UserProfile) => void;
   profileNotice: string;
   onPhotoSelected: (file: File) => void;
   posts: FeedPost[];
+  onSignOut: () => void;
 }) {
   const photoInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(profile.name);
@@ -864,11 +852,11 @@ function ProfilePage({
       return;
     }
     setProfile((current) => ({ ...current, name: cleanName, bio: bio.trim() }));
-    setSavedNotice("Your profile details were saved on this device.");
+    setSavedNotice("Your profile details were saved to your account.");
   }
 
   return <section className="page-content profile-page">
-    <PageHeader kicker="YOUR SPACE" title="Your profile" description="Update your name, photo, and short introduction. Your profile and posts stay in this browser." />
+    <PageHeader kicker="YOUR SPACE" title="Your profile" description="Update the name, photo, and About Me connected to your account." />
     <section className="profile-cover">
       <div className="profile-cover-art"><span>✦</span><span>✿</span><span>✧</span></div>
       <div className="profile-details">
@@ -879,7 +867,7 @@ function ProfilePage({
     </section>
     <form className="profile-edit-form" onSubmit={saveProfile}>
       <input ref={photoInput} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Choose profile photo from this device" onChange={(event) => { const file = event.target.files?.[0]; if (file) onPhotoSelected(file); event.target.value = ""; }} />
-      <div className="profile-edit-heading"><span className="section-kicker">PROFILE DETAILS</span><span>Only saved in this browser</span></div>
+      <div className="profile-edit-heading"><span className="section-kicker">PROFILE DETAILS</span><span>@{username}</span></div>
       <label>Display name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} required placeholder="Your name" /></label>
       <label>About you<textarea value={bio} onChange={(event) => setBio(event.target.value)} maxLength={160} rows={2} placeholder="A short introduction..." /></label>
       <div className="profile-edit-actions">
@@ -888,7 +876,7 @@ function ProfilePage({
       </div>
       {(profileNotice || savedNotice) && <p className="inline-notice" role="status">{profileNotice || savedNotice}</p>}
     </form>
-    <div className="profile-stats"><div><strong>{completed}</strong><span>small steps today</span></div><div><strong>{ownPosts.length}</strong><span>your posts & reposts</span></div><div><strong>On this device</strong><span>profile saved locally</span></div></div>
+    <div className="profile-stats"><div><strong>{completed}</strong><span>small steps today</span></div><div><strong>{ownPosts.length}</strong><span>your posts & reposts</span></div><div><strong>Account profile</strong><span>saved to your account</span></div></div>
     <section className="profile-posts">
       <div className="section-title-row"><div><span className="section-kicker">YOUR ACTIVITY</span><h2>Your posts</h2></div><button className="plain-link" onClick={() => openPage("Home")}>Create a post <ArrowRight size={14} /></button></div>
       {ownPosts.length ? ownPosts.slice(0, 5).map((post) => <article className="profile-post-item" key={post.id}><span>{post.repostOf ? <Repeat2 size={16} /> : <MessageCircle size={16} />}</span><div><strong>{post.repostOf ? "Reposted" : "Posted"} {post.time.toLowerCase()}</strong><p>{post.text}</p></div>{post.image && <img src={post.image} alt="Your shared post" />}</article>) : <div className="empty-state"><PenLine size={22} /><h3>Your posts will show here</h3><p>Share an update or photo from Home to start your feed.</p></div>}
@@ -898,7 +886,8 @@ function ProfilePage({
       <button onClick={() => openPage("Growth")}><span className="shortcut-icon lavender"><Target size={18} /></span><span><strong>My growth</strong><small>See your intentions and small steps</small></span><ArrowRight size={17} /></button>
       <button onClick={() => openPage("Support")}><span className="shortcut-icon mint"><HeartHandshake size={18} /></span><span><strong>Support & safety</strong><small>Find support that feels right</small></span><ArrowRight size={17} /></button>
     </section>
-    <div className="privacy-note"><LockKeyhole size={15} /><span>Your profile is saved locally in this browser; it is not an account or secure storage.</span></div>
+    <button className="account-signout-button" type="button" onClick={onSignOut}>Sign out</button>
+    <div className="privacy-note"><LockKeyhole size={15} /><span>Your profile is stored in your account. Journey reflections and community posts are stored locally in this browser.</span></div>
   </section>;
 }
 

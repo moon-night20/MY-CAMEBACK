@@ -30,7 +30,28 @@ cp .env.example .env
 npm run dev
 ```
 
-Open the frontend address printed by Vite, usually `http://localhost:5173/`. The backend listens on port `3001` and Vite proxies `/api` requests to it. Keep the terminal running while you use the app; press **Ctrl+C** to stop both services.
+Before using the app, complete the Supabase account setup below and add the credentials to `.env`. Open the frontend address printed by Vite, usually `http://localhost:5173/`. The backend listens on port `3001` and Vite proxies `/api` requests to it. Keep the terminal running while you use the app; press **Ctrl+C** to stop both services.
+
+### Configure member accounts (required)
+
+Accounts use Supabase Auth and Postgres. Registration asks for a display name, unique username, email, password, optional profile photo, and optional About Me. Users confirm their email and then sign in with username and password. The sign-in API performs the username-to-email lookup on the server and never returns the stored email as a lookup result.
+
+1. Create a Supabase project.
+2. In the Supabase SQL Editor, run [`supabase/migrations/20261203000000_create_member_profiles.sql`](./supabase/migrations/20261203000000_create_member_profiles.sql).
+3. In Supabase Auth settings, enable email confirmations and configure the local and production Site URL / redirect URLs.
+4. Copy the project URL, anon/public key, and service-role key into `.env`:
+
+   ```dotenv
+   VITE_SUPABASE_URL=https://your-project.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-public-anon-key
+   SUPABASE_URL=https://your-project.supabase.co
+   SUPABASE_ANON_KEY=your-public-anon-key
+   SUPABASE_SERVICE_ROLE_KEY=your-private-service-role-key
+   ```
+
+5. Restart the dev server. For Vercel, set the two `VITE_` variables for the build and all three `SUPABASE_` variables for the serverless function at runtime, then redeploy.
+
+The service-role key is highly privileged: keep it in server-only environment settings, never use a `VITE_` prefix, and never commit it. The SQL migration restricts profile rows to their owner; the backend uses its private service role only to map a username for sign-in. Profile photos are resized in the browser and saved with the member profile. Without valid Supabase configuration and the migration, sign-in and registration are unavailable.
 
 ### Configure AI-powered Psychology Q&A (optional)
 
@@ -50,19 +71,20 @@ Restart the backend after changing `.env`. The key must remain server-side; neve
 - **Video:** Browse short inspirational captions with a nature video and native playback controls.
 - **Companion:** Instant guided reflection in three conversation styles, running locally in the browser with no API key or network request. Replies use simple prompts and are not generated AI. This is not therapy, diagnosis, medical advice, or crisis response.
 - **Psychology:** An in-page dashboard with overview, psychologist guidance, personal support notes, a seven-category Healing & Growth Journey, learning, optional practice, reflections, and safety information. Activities can be started, saved, explored, skipped, and rated; users can record optional wins, weekly reflections, and interests. Journey data is stored in this browser only. The existing educational Q&A remains under **My Learning**.
-- **Profile:** Edit the display name and introduction, choose a profile photo from your device, and see your recent posts and reposts.
+- **Accounts:** Register a display name, unique username, email, password, profile photo, and About Me; verify email and sign in using username and password.
+- **Profile:** Edit the display name and introduction, choose a profile photo from your device, and see your recent posts and reposts. Name, About Me, and profile photo sync to the signed-in Supabase account.
 - **Journal:** Write private reflections in the current page session.
 - **Growth:** Set personal intentions and review suggested activities.
 - **Support:** Review the support and safety information. Location-specific support contacts are not configured.
 - **Community feed:** Create text or photo posts, react, comment, repost, and remove your own posts. Search finds community posts and learning topics. Profile photos and feed data are stored in this browser's local storage.
 
-The layout adapts to different screen sizes. The app does not require an account. When the optional Psychology AI service is configured, each Psychology question is sent to the backend and then to OpenAI. Companion messages and replies are handled locally in the browser and are not sent to an AI provider. Chat history is held in page memory only and is not stored in an app database.
+The layout adapts to different screen sizes. Account features require a configured Supabase project. When the optional Psychology AI service is configured, each Psychology question is sent to the backend and then to OpenAI. Companion messages and replies are handled locally in the browser and are not sent to an AI provider. Chat history is held in page memory only and is not stored in an app database.
 
-The Psychology journey is a front-end demonstration, not a clinical service. Its sample activities and lessons have not been professionally reviewed, and the app has no psychologist directory, appointments, assigned professionals, clinical support plans, administrator content review, or database-backed user accounts. Support-plan entries are personal notes only, not clinician recommendations. Journey entries persist in browser local storage without encryption; anyone with access to that browser profile may be able to view them. Avoid entering sensitive information and use the in-app clear-data control when needed. This demo is not ready for public use by minors.
+The Psychology journey is a front-end demonstration, not a clinical service. Its sample activities and lessons have not been professionally reviewed, and the app has no psychologist directory, appointments, assigned professionals, clinical support plans, or administrator content review. Support-plan entries are personal notes only, not clinician recommendations. Journey entries persist in browser local storage without encryption; anyone with access to that browser profile may be able to view them. Journey and community data are separated by signed-in user on each browser but do not sync across devices. Avoid entering sensitive information and use the in-app clear-data control when needed. This demo is not ready for public use by minors.
 
 ## Data and privacy
 
-The app has an API backend but no account system or database. Profile details and photos, community posts, attached photos, reactions, and comments are saved in local storage in the browser you are using; they are not uploaded or shared with other people. Images are resized in your browser before saving. Local browser storage has limited capacity; if it fills up, the app will show a save error. Journal entries, goals, check-ins, and chat history are held in page memory and are not saved as a user account. Psychology journey interests, activity records, personal wins, support-plan notes, and weekly reflections are saved in local storage without encryption; they are not sent to a psychologist or AI provider. Clearing browser storage removes locally saved profile/feed data; the Psychology page also has a control to clear its journey data. Companion messages stay in your browser. Psychology questions leave your browser only when the optional AI service is configured, and are processed under the API account's applicable data controls and terms. The server does not intentionally log message contents.
+Supabase stores account email, username, display name, About Me, and the profile photo. Profile rows are protected by row-level security so members can read and update only their own profile. The server uses a private service-role key for username sign-in; protect it as a secret. The Supabase Auth session is stored by the Supabase browser client. Community posts, attached photos, reactions, and comments are saved in per-account local storage and do not sync or reach other people. Images are resized in the browser. Local storage has limited capacity. Journal entries, goals, check-ins, and chat history remain in page memory. Psychology journey interests, activity records, personal wins, support-plan notes, and weekly reflections are saved in per-account local storage without encryption; they are not sent to a psychologist or AI provider. Clearing browser storage removes local feed data; the Psychology page has a separate journey-data control. Companion messages stay in the browser. Psychology questions leave the browser only when the optional AI service is configured and are processed under the API account's applicable data controls and terms. The server does not intentionally log message contents.
 
 Avoid entering real names, contact details, health information, or other sensitive or identifying content. AI systems can make mistakes. Neither feature is a therapist, cannot provide emergency support, and should not be relied on in a crisis. If you may be in immediate danger, contact local emergency services or a trusted person nearby. The companion includes a basic emergency-language response, but this is not monitoring, risk assessment, or a substitute for human support.
 
@@ -116,14 +138,23 @@ public/                  Static assets served as-is
     gentle-growth.mp4    Inspirational flower video
 src/
   App.tsx                App views and front-end interactions
+  AccountGate.tsx        Registration, sign-in, and session loading
+  auth.ts                Supabase client and account profile operations
+  env.d.ts               Frontend environment-variable types
   PsychologyJourney.tsx  Psychology dashboard and local journey activities
   main.tsx               React entry point
   styles.css             Responsive styles
 server/
   app.js                 Express API and production static hosting
+  auth.js                Rate-limited username sign-in proxy
   ai.js                  Separate companion and psychology endpoints/prompts
   index.js               Server startup and private environment loading
+api/
+  auth/login.js           Vercel serverless username sign-in endpoint
+supabase/
+  migrations/             Account profile table, trigger, and row-level security
 tests/
+  auth.test.js            Username sign-in and privacy boundary tests
   server.test.js         API boundary and safety behavior tests
 vite.config.ts           Development API proxy
 index.html               HTML document and page metadata

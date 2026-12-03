@@ -83,7 +83,7 @@ type JourneyData = {
   personalizationEnabled: boolean;
 };
 
-const storageKey = "my-comeback-psychology-journey-v1";
+const storageKey = (userId: string) => `my-comeback-psychology-journey-v1:${userId}`;
 
 const interestOptions = [
   "Confidence",
@@ -251,9 +251,9 @@ function isJourneyData(value: unknown): value is PersistedJourneyData {
     && typeof data.personalizationEnabled === "boolean";
 }
 
-function loadJourneyData(): { data: JourneyData; notice: string } {
+function loadJourneyData(userId: string): { data: JourneyData; notice: string } {
   try {
-    const raw = window.localStorage.getItem(storageKey);
+    const raw = window.localStorage.getItem(storageKey(userId));
     if (!raw) return { data: initialJourneyData, notice: "" };
     const parsed: unknown = JSON.parse(raw);
     if (!isJourneyData(parsed)) throw new Error("Saved journey data has an unexpected format.");
@@ -279,9 +279,9 @@ function formatDate(date: string) {
   return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(date));
 }
 
-export default function PsychologyJourney({ learning, onOpenCompanion }: { learning: ReactNode; onOpenCompanion: () => void }) {
+export default function PsychologyJourney({ userId, learning, onOpenCompanion }: { userId: string; learning: ReactNode; onOpenCompanion: () => void }) {
   const [tab, setTab] = useState<PsychologyTab>("overview");
-  const [loadedState] = useState(loadJourneyData);
+  const [loadedState] = useState(() => loadJourneyData(userId));
   const [data, setData] = useState(loadedState.data);
   const [notice, setNotice] = useState(loadedState.notice);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -296,12 +296,12 @@ export default function PsychologyJourney({ learning, onOpenCompanion }: { learn
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(data));
+      window.localStorage.setItem(storageKey(userId), JSON.stringify(data));
     } catch (error) {
       console.error("Unable to save your Psychology journey on this device.", error);
       setNotice("Your changes could not be saved in this browser. Check available storage and avoid entering sensitive information.");
     }
-  }, [data]);
+  }, [data, userId]);
 
   const allActivities = useMemo(() => categories.flatMap((category) => category.activities.map((activity) => ({ category, activity }))), []);
   const selectedActivity = selectedActivityId ? getActivity(selectedActivityId) : null;
