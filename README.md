@@ -6,6 +6,17 @@ MY COMEBACK is a responsive web app for reflection, general psychology education
 
 > **Important:** This is not a medical or mental-health service, and AI answers can be incomplete or wrong. It is not configured for crisis support or ready for public use by adults or teenagers. Do not enter sensitive or identifying information.
 
+## Backend and database (new)
+
+Needs Node.js 22.13+. The database is SQLite (`data/comeback.db`).
+
+1. `npm install`, then `cp .env.example .env`
+2. Make a key with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` and put it after `DATA_KEY=`
+3. `npm run invite moderator` (for you) or `npm run invite` (for a member)
+4. `npm run dev`
+
+Connected to the screens: sign-in, journal, goals. API ready but not yet connected: mood, community posts, comments, reports, moderation. Profile, feed and journey still use browser storage. Older sections below that say there are no accounts or database are out of date.
+
 ## Run the app on your computer
 
 ### Requirements

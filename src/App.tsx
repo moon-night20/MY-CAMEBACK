@@ -36,9 +36,10 @@ import {
   UserRound,
   Video,
 } from "lucide-react";
+import { api } from "./Account";
 import PsychologyJourney from "./PsychologyJourney";
 
-type Page = "Home" | "Video" | "AI Assistant" | "Psychology" | "Profile" | "Journal" | "Growth" | "Support";
+type Page = "Home" | "Video" | "AI Assistant" | "Psychology" | "My Space" | "Profile" | "Journal" | "Growth" | "Support";
 type Mood = { name: string; emoji: string };
 
 const moods: Mood[] = [
@@ -87,6 +88,7 @@ type FeedPost = {
 };
 
 type UserProfile = { name: string; bio: string; photo: string | null };
+type JournalEntry = { body: string; created: string };
 type CompanionStyle = "sister" | "mother" | "friend";
 
 function isCrisisMessage(message: string) {
@@ -143,35 +145,8 @@ const companionStyles: { id: CompanionStyle; name: string; emoji: string; descri
   { id: "friend", name: "Best friend", emoji: "✨", description: "Friendly, upbeat listening" },
 ];
 
-const initialPosts: FeedPost[] = [
-  {
-    id: 1,
-    author: "Maya Chen",
-    initials: "M",
-    time: "2 hours ago",
-    text: "A reminder I needed today: progress can be quiet. Sometimes showing up for yourself in one small way is more than enough. 🌱",
-    category: "GENTLE REMINDER",
-    tone: "post-art-mint",
-    likes: 18,
-    comments: ["This is exactly what I needed to hear today."],
-    liked: false,
-  },
-  {
-    id: 2,
-    author: "Jordan Lee",
-    initials: "J",
-    time: "Yesterday",
-    text: "Taking a few minutes to write down what I can control helped me feel a little more grounded. Sharing in case it helps someone else, too.",
-    category: "COMMUNITY CHECK-IN",
-    tone: "post-art-lavender",
-    likes: 12,
-    comments: [],
-    liked: false,
-  },
-];
+const initialPosts: FeedPost[] = [];
 
-const feedStorageKey = "my-comeback-community-feed-v1";
-const profileStorageKey = "my-comeback-profile-v1";
 const defaultProfile: UserProfile = { name: "Sarah Morgan", bio: "Taking things one step at a time.", photo: null };
 
 function initialsFor(name: string) {
@@ -182,28 +157,8 @@ function ProfileAvatar({ name, photo, className = "" }: { name: string; photo: s
   return <span className={`avatar ${className}`}>{photo ? <img src={photo} alt={`${name} profile`} /> : initialsFor(name)}</span>;
 }
 
-function isProfile(value: unknown): value is UserProfile {
-  if (typeof value !== "object" || value === null) return false;
-  const profile = value as Record<string, unknown>;
-  return typeof profile.name === "string"
-    && profile.name.trim().length > 0
-    && profile.name.length <= 60
-    && typeof profile.bio === "string"
-    && profile.bio.length <= 160
-    && (profile.photo === null || (typeof profile.photo === "string" && profile.photo.startsWith("data:image/")));
-}
-
 function loadProfile(): { profile: UserProfile; notice: string } {
-  try {
-    const saved = window.localStorage.getItem(profileStorageKey);
-    if (!saved) return { profile: defaultProfile, notice: "" };
-    const parsed: unknown = JSON.parse(saved);
-    if (!isProfile(parsed)) throw new Error("Saved profile has an invalid format.");
-    return { profile: parsed, notice: "" };
-  } catch (error) {
-    console.error("Unable to load saved profile.", error);
-    return { profile: defaultProfile, notice: "Your saved profile couldn’t be loaded. Updates may not persist in this browser." };
-  }
+  return { profile: defaultProfile, notice: "" };
 }
 
 async function resizeImage(file: File): Promise<string> {
@@ -236,52 +191,8 @@ async function resizeImage(file: File): Promise<string> {
   }
 }
 
-function isRepostOrigin(value: unknown): value is NonNullable<FeedPost["repostOf"]> {
-  if (typeof value !== "object" || value === null) return false;
-  const origin = value as Record<string, unknown>;
-  return (origin.id === undefined || typeof origin.id === "number")
-    && typeof origin.author === "string"
-    && typeof origin.initials === "string"
-    && typeof origin.text === "string";
-}
-
-function isFeedPost(value: unknown): value is FeedPost {
-  if (typeof value !== "object" || value === null) return false;
-  const post = value as Record<string, unknown>;
-  return typeof post.id === "number"
-    && typeof post.author === "string"
-    && typeof post.initials === "string"
-    && typeof post.time === "string"
-    && typeof post.text === "string"
-    && typeof post.category === "string"
-    && typeof post.tone === "string"
-    && typeof post.likes === "number"
-    && Array.isArray(post.comments)
-    && post.comments.every((comment) => typeof comment === "string")
-    && typeof post.liked === "boolean"
-    && (post.image === undefined || (typeof post.image === "string" && post.image.startsWith("data:image/jpeg;base64,") && post.image.length <= 900_000))
-    && (post.authorPhoto === undefined || post.authorPhoto === null || (typeof post.authorPhoto === "string" && post.authorPhoto.startsWith("data:image/jpeg;base64,") && post.authorPhoto.length <= 900_000))
-    && (post.mine === undefined || typeof post.mine === "boolean")
-    && (post.repostOf === undefined || isRepostOrigin(post.repostOf));
-}
-
-function loadFeedPosts(profileName: string): { posts: FeedPost[]; notice: string } {
-  try {
-    const saved = window.localStorage.getItem(feedStorageKey);
-    if (!saved) return { posts: initialPosts, notice: "" };
-    const parsed: unknown = JSON.parse(saved);
-    if (!Array.isArray(parsed) || !parsed.every(isFeedPost)) {
-      throw new Error("Saved community posts have an invalid format.");
-    }
-    const migratedPosts = parsed.map((post) => ({
-      ...post,
-      mine: post.mine ?? (post.author === profileName || post.author === "Sarah Morgan"),
-    }));
-    return { posts: migratedPosts, notice: "" };
-  } catch (error) {
-    console.error("Unable to load saved community posts.", error);
-    return { posts: initialPosts, notice: "Saved posts couldn’t be loaded. New posts may not be saved on this device." };
-  }
+function loadFeedPosts(_profileName: string): { posts: FeedPost[]; notice: string } {
+  return { posts: initialPosts, notice: "" };
 }
 
 const navigation: { name: Page; icon: typeof Home }[] = [
@@ -289,6 +200,7 @@ const navigation: { name: Page; icon: typeof Home }[] = [
   { name: "Video", icon: Video },
   { name: "AI Assistant", icon: Sparkles },
   { name: "Psychology", icon: Brain },
+  { name: "My Space", icon: HeartHandshake },
   { name: "Profile", icon: UserRound },
 ];
 
@@ -302,51 +214,98 @@ function App() {
   const [moodSaved, setMoodSaved] = useState(false);
   const [activities, setActivities] = useState(initialActivities);
   const [quoteSaved, setQuoteSaved] = useState(false);
+  const [homeLoaded, setHomeLoaded] = useState(false);
   const [journalText, setJournalText] = useState("");
-  const [journalEntries, setJournalEntries] = useState<string[]>([]);
+  const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
   const [goal, setGoal] = useState("");
-  const [goals, setGoals] = useState<string[]>(["Make time to learn something new"]);
+  const [goals, setGoals] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [savedFeedState] = useState(() => loadFeedPosts(profile.name));
   const [feedPosts, setFeedPosts] = useState(savedFeedState.posts);
   const [postText, setPostText] = useState("");
+  const [posting, setPosting] = useState(false);
   const [postImage, setPostImage] = useState<string | null>(null);
   const [activeCommentPost, setActiveCommentPost] = useState<number | null>(null);
   const [commentText, setCommentText] = useState("");
   const [feedNotice, setFeedNotice] = useState(savedFeedState.notice);
   const [searchOpen, setSearchOpen] = useState(false);
 
+  useEffect(() => {
+    const load = (kind: string) => api<{ body: string }[]>(`/entries/${kind}`).then((rows) => rows.map((row) => row.body));
+    api<{ body: string; created: string }[]>("/entries/journal")
+      .then((rows) => setJournalEntries(rows.map((row) => ({ body: row.body, created: row.created }))))
+      .catch(console.error);
+    load("goal").then((rows) => setGoals(rows.reverse())).catch(console.error);
+    api<UserProfile>("/profile").then(setProfile).catch(console.error);
+    api<{ value: unknown }>("/state/home").then(({ value }) => {
+      if (typeof value === "object" && value !== null) {
+        const state = value as { activities?: typeof initialActivities; quoteSaved?: boolean };
+        if (Array.isArray(state.activities) && state.activities.length === initialActivities.length) setActivities(state.activities);
+        if (typeof state.quoteSaved === "boolean") setQuoteSaved(state.quoteSaved);
+      }
+      setHomeLoaded(true);
+    }).catch((error) => { console.error(error); setHomeLoaded(true); });
+    loadCommunityPosts().then(setFeedPosts).catch((error) => setFeedNotice((error as Error).message));
+  }, []);
+
+  useEffect(() => {
+    if (!homeLoaded) return;
+    api("/state/home", "PUT", { value: { activities, quoteSaved } }).catch(console.error);
+  }, [activities, quoteSaved, homeLoaded]);
+
   const completed = activities.filter((activity) => activity.done).length;
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(feedStorageKey, JSON.stringify(feedPosts));
-    } catch (error) {
-      console.error("Unable to save community posts on this device.", error);
-      setFeedNotice("Your post couldn’t be saved on this device. Check your browser storage settings.");
-    }
-  }, [feedPosts]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(profileStorageKey, JSON.stringify(profile));
-      setProfileNotice("");
-    } catch (error) {
-      console.error("Unable to save profile on this device.", error);
-      setProfileNotice("Your profile couldn’t be saved. Try a smaller photo or check browser storage.");
-    }
-  }, [profile]);
+  async function loadCommunityPosts() {
+    type ApiPost = {
+      id: number;
+      parentId: number | null;
+      repostId: number | null;
+      body: string;
+      image: string | null;
+      created: string;
+      author: string;
+      likes: number;
+      liked: boolean;
+      mine: boolean;
+    };
+    const rows = await api<ApiPost[]>("/posts");
+    const topLevel = rows.filter((row) => row.parentId === null);
+    const comments = rows.filter((row) => row.parentId !== null);
+    return topLevel.map((row) => {
+      const repost = row.repostId ? rows.find((item) => item.id === row.repostId) : null;
+      return {
+        id: row.id,
+        author: row.author,
+        initials: initialsFor(row.author),
+        time: row.created,
+        text: row.body || (repost?.body ?? "Reposted an update."),
+        category: row.repostId ? "REPOST" : "COMMUNITY UPDATE",
+        tone: "post-art-peach",
+        likes: row.likes,
+        comments: comments.filter((comment) => comment.parentId === row.id).map((comment) => comment.body),
+        liked: row.liked,
+        mine: row.mine,
+        ...(row.image ? { image: row.image } : {}),
+        ...(repost ? { repostOf: { id: repost.id, author: repost.author, initials: initialsFor(repost.author), text: repost.body } } : {}),
+      };
+    });
+  }
 
   function choosePage(nextPage: Page) {
     setPage(nextPage);
     setSearchOpen(false);
   }
 
-  function saveMood(event: FormEvent<HTMLFormElement>) {
+  async function saveMood(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedMood) return;
-    setMoodSaved(true);
-    setMoodNote("");
+    try {
+      await api("/entries/mood", "POST", { body: `${selectedMood}${moodNote.trim() ? `: ${moodNote.trim()}` : ""}` });
+      setMoodSaved(true);
+      setMoodNote("");
+    } catch (error) {
+      window.alert((error as Error).message);
+    }
   }
 
   function resetMood() {
@@ -355,43 +314,41 @@ function App() {
     setMoodNote("");
   }
 
-  function saveJournal(event: FormEvent<HTMLFormElement>) {
+  async function saveJournal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!journalText.trim()) return;
-    setJournalEntries((entries) => [journalText.trim(), ...entries]);
+    try { await api("/entries/journal", "POST", { body: journalText.trim() }); }
+    catch (error) { window.alert((error as Error).message); return; }
+    setJournalEntries((entries) => [{ body: journalText.trim(), created: new Date().toISOString() }, ...entries]);
     setJournalText("");
   }
 
-  function addGoal(event: FormEvent<HTMLFormElement>) {
+  async function addGoal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!goal.trim()) return;
+    try { await api("/entries/goal", "POST", { body: goal.trim() }); }
+    catch (error) { window.alert((error as Error).message); return; }
     setGoals((items) => [...items, goal.trim()]);
     setGoal("");
   }
 
-  function addPost(event: FormEvent<HTMLFormElement>) {
+  async function addPost(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = postText.trim();
-    if (!text && !postImage) return;
-    setFeedPosts((posts) => [{
-      id: Date.now() + Math.random(),
-      author: profile.name,
-      initials: initialsFor(profile.name),
-      authorPhoto: profile.photo,
-      mine: true,
-      time: "Just now",
-      text: text || "Shared a photo.",
-      category: "YOUR UPDATE",
-      tone: "post-art-peach",
-      likes: 0,
-      comments: [],
-      liked: false,
-      ...(postImage ? { image: postImage } : {}),
-    }, ...posts]);
-    setPostText("");
-    setPostImage(null);
-    setSearch("");
-    setFeedNotice("Your post was added to this browser’s community feed.");
+    if ((!text && !postImage) || posting) return;
+    setPosting(true);
+    try {
+      const result = await api<{ id: number; status: string; support?: string }>("/posts", "POST", { body: text || "Shared a photo.", image: postImage ?? undefined });
+      setPostText("");
+      setPostImage(null);
+      setSearch("");
+      setFeedPosts(await loadCommunityPosts());
+      setFeedNotice(result.status === "held" ? "Your post was held for moderator review." : "Your post was shared with the community.");
+    } catch (error) {
+      setFeedNotice((error as Error).message);
+    } finally {
+      setPosting(false);
+    }
   }
 
   async function attachPostImage(file: File) {
@@ -403,52 +360,55 @@ function App() {
     }
   }
 
-  function addComment(event: FormEvent<HTMLFormElement>, postId: number) {
+  async function addComment(event: FormEvent<HTMLFormElement>, postId: number) {
     event.preventDefault();
     const text = commentText.trim();
     if (!text) return;
-    setFeedPosts((posts) => posts.map((post) => post.id === postId
-      ? { ...post, comments: [...post.comments, text] }
-      : post));
-    setCommentText("");
+    try {
+      await api("/posts", "POST", { body: text, parentId: postId });
+      setCommentText("");
+      setFeedPosts(await loadCommunityPosts());
+    } catch (error) {
+      setFeedNotice((error as Error).message);
+    }
   }
 
-  function toggleLike(postId: number) {
-    setFeedPosts((posts) => posts.map((post) => post.id === postId
-      ? { ...post, liked: !post.liked, likes: post.likes + (post.liked ? -1 : 1) }
-      : post));
+  async function toggleLike(postId: number) {
+    try {
+      await api(`/posts/${postId}/react`, "POST");
+      setFeedPosts(await loadCommunityPosts());
+    } catch (error) {
+      setFeedNotice((error as Error).message);
+    }
   }
 
-  function repost(post: FeedPost) {
+  async function repost(post: FeedPost) {
     const originalId = post.repostOf?.id ?? post.id;
     if (feedPosts.some((item) => item.mine && item.repostOf?.id === originalId)) {
       setFeedNotice("You’ve already reposted this post.");
       return;
     }
-    const source = post.repostOf ?? { id: post.id, author: post.author, initials: post.initials, text: post.text };
-    setFeedPosts((posts) => [{
-      ...post,
-      id: Date.now() + Math.random(),
-      author: profile.name,
-      initials: initialsFor(profile.name),
-      authorPhoto: profile.photo,
-      mine: true,
-      time: "Just now",
-      likes: 0,
-      comments: [],
-      liked: false,
-      repostOf: source,
-    }, ...posts]);
-    setFeedNotice("You reposted this to your browser’s community feed.");
+    try {
+      await api("/posts", "POST", { repostId: originalId });
+      setFeedPosts(await loadCommunityPosts());
+      setFeedNotice("Your repost was shared with the community.");
+    } catch (error) {
+      setFeedNotice((error as Error).message);
+    }
   }
 
-  function deletePost(postId: number) {
+  async function deletePost(postId: number) {
     const post = feedPosts.find((item) => item.id === postId);
     if (!post || !post.mine) return;
-    if (!window.confirm("Remove this post from the feed saved in this browser?")) return;
-    setFeedPosts((posts) => posts.filter((item) => item.id !== postId));
-    if (activeCommentPost === postId) setActiveCommentPost(null);
-    setFeedNotice("Your post was removed from this browser.");
+    if (!window.confirm("Remove this post from the community feed?")) return;
+    try {
+      await api(`/posts/${postId}`, "DELETE");
+      setFeedPosts(await loadCommunityPosts());
+      if (activeCommentPost === postId) setActiveCommentPost(null);
+      setFeedNotice("Your post was removed.");
+    } catch (error) {
+      setFeedNotice((error as Error).message);
+    }
   }
 
   async function updateProfilePhoto(file: File) {
@@ -540,9 +500,7 @@ function App() {
             <ChevronDown size={15} />
           </button>
           <div className="left-shortcuts">
-            <button className={`nav-item ${page === "Journal" ? "active" : ""}`} onClick={() => choosePage("Journal")}><PenLine size={19} /><span>My reflections</span></button>
-            <button className={`nav-item ${page === "Growth" ? "active" : ""}`} onClick={() => choosePage("Growth")}><Target size={19} /><span>My growth</span></button>
-            <button className={`nav-item ${page === "Support" ? "active" : ""}`} onClick={() => choosePage("Support")}><HeartHandshake size={19} /><span>Support & safety</span></button>
+            <button className={`nav-item ${page === "My Space" || page === "Journal" || page === "Growth" || page === "Support" ? "active" : ""}`} onClick={() => choosePage("My Space")}><HeartHandshake size={19} /><span>My Space</span></button>
           </div>
           <div className="left-rail-note">
             <span className="mini-icon lavender"><LockKeyhole size={16} /></span>
@@ -572,6 +530,7 @@ function App() {
               profile={profile}
               search={search}
               postText={postText}
+              posting={posting}
               setPostText={setPostText}
               addPost={addPost}
               postImage={postImage}
@@ -591,10 +550,11 @@ function App() {
           )}
           {page === "Video" && <VideoPage openPsychology={() => choosePage("Psychology")} />}
           {page === "Psychology" && <PsychologyJourney learning={<PsychologyLearning lessons={filteredLessons} search={search} />} onOpenCompanion={() => choosePage("AI Assistant")} />}
+          {page === "My Space" && <MySpacePage openPage={choosePage} completed={completed} goalsCount={goals.length} journalCount={journalEntries.length} />}
           {page === "Journal" && <JournalPage value={journalText} onChange={setJournalText} onSave={saveJournal} entries={journalEntries} />}
           {page === "Growth" && <GrowthPage goals={goals} value={goal} onChange={setGoal} onAdd={addGoal} completed={completed} />}
           {page === "AI Assistant" && <AIPage />}
-          {page === "Profile" && <ProfilePage openPage={choosePage} completed={completed} profile={profile} setProfile={setProfile} profileNotice={profileNotice} onPhotoSelected={updateProfilePhoto} posts={feedPosts} />}
+          {page === "Profile" && <ProfilePage profile={profile} setProfile={setProfile} profileNotice={profileNotice} onPhotoSelected={updateProfilePhoto} />}
           {page === "Support" && <SupportPage />}
           <footer className="mobile-footer"><ShieldCheck size={14} /> Your wellbeing matters. Take what helps; leave what doesn’t.</footer>
         </main>
@@ -646,6 +606,7 @@ type HomePageProps = {
   profile: UserProfile;
   search: string;
   postText: string;
+  posting: boolean;
   setPostText: (text: string) => void;
   addPost: (event: FormEvent<HTMLFormElement>) => void;
   postImage: string | null;
@@ -667,14 +628,14 @@ function HomePage(props: HomePageProps) {
   const imageInput = useRef<HTMLInputElement>(null);
   const {
     selectedMood, setSelectedMood, moodNote, setMoodNote, moodSaved, resetMood, saveMood,
-    activities, toggleActivity, completed, openPage, posts, profile, search, postText, setPostText, addPost,
+    activities, toggleActivity, completed, openPage, posts, profile, search, postText, posting, setPostText, addPost,
     postImage, onAttachImage, onRemoveImage, toggleLike, repost, deletePost, activeCommentPost, setActiveCommentPost, commentText, setCommentText,
     addComment, feedNotice, setFeedNotice,
   } = props;
   return (
     <>
       <div className="feed-heading"><div><span className="section-kicker">YOUR COMMUNITY</span><h1>Home</h1></div><button className="icon-button feed-menu-button" aria-label="More home options"><MoreHorizontal size={22} /></button></div>
-      <p className="feed-visibility-note"><LockKeyhole size={13} /> Demo feed: posts are saved only in this browser, not shared with other people.</p>
+      <p className="feed-visibility-note"><LockKeyhole size={13} /> Posts and reactions are shared through your account.</p>
 
       <section className="stories-row" aria-label="Community stories">
         <button className="story-card create-story" onClick={() => openPage("Profile")}><span className="story-avatar"><Plus size={21} /></span><strong>Your story</strong><small>Share a small win</small></button>
@@ -689,7 +650,7 @@ function HomePage(props: HomePageProps) {
           <input ref={imageInput} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Choose a photo from this device" onChange={(event) => { const file = event.target.files?.[0]; if (file) onAttachImage(file); event.target.value = ""; }} />
           <button type="button" className="composer-action" onClick={() => imageInput.current?.click()}><Image size={19} /><span>Photo</span></button>
           <button type="button" className="composer-action" onClick={() => openPage("Video")}><Video size={19} /><span>Video</span></button>
-          <button className="post-button" type="submit" disabled={!postText.trim() && !postImage}>Post</button>
+          <button className="post-button" type="submit" disabled={posting || (!postText.trim() && !postImage)}>{posting ? "Posting..." : "Post"}</button>
         </div>
         {postImage && <div className="post-image-preview"><img src={postImage} alt="Selected post preview" /><button type="button" onClick={onRemoveImage} aria-label="Remove selected photo"><X size={15} /></button></div>}
         {feedNotice && <span className="inline-notice" role="status">{feedNotice}</span>}
@@ -833,42 +794,92 @@ function PsychologyLearning({ lessons: items, search }: { lessons: typeof lesson
   </section>;
 }
 
+function MySpacePage({ openPage, completed, goalsCount, journalCount }: { openPage: (page: Page) => void; completed: number; goalsCount: number; journalCount: number }) {
+  const today = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" }).format(new Date());
+
+  return <section className="page-content my-space-page">
+    <header className="my-space-header">
+      <div>
+        <span className="section-kicker">MY PERSONAL HUB</span>
+        <h1>Welcome back.</h1>
+        <p>{today}. Take your time and choose what feels right.</p>
+      </div>
+      <button type="button" className="my-space-primary" onClick={() => openPage("Journal")}><PenLine size={16} /> Write today</button>
+    </header>
+
+    <div className="my-space-stats" aria-label="My Space summary">
+      <button type="button" onClick={() => openPage("Journal")}><strong>{journalCount}</strong><span>{journalCount === 1 ? "journal entry" : "journal entries"}</span></button>
+      <button type="button" onClick={() => openPage("Growth")}><strong>{goalsCount}</strong><span>{goalsCount === 1 ? "intentional goal" : "intentions"}</span></button>
+      <button type="button" onClick={() => openPage("Growth")}><strong>{completed}</strong><span>small steps today</span></button>
+    </div>
+
+    <div className="resume-heading">
+      <div><span className="section-kicker">PICK UP WHERE YOU LEFT OFF</span><h2>Your next gentle step</h2></div>
+    </div>
+
+    <div className="my-space-grid">
+      <button className="my-space-card journal-space-card" onClick={() => openPage("Journal")}>
+        <span className="my-space-card-icon"><PenLine size={22} /></span>
+        <span className="my-space-card-copy"><span className="section-kicker">MY JOURNAL</span><strong>Write about your day</strong><small>{journalCount ? `${journalCount} ${journalCount === 1 ? "page" : "pages"} saved` : "Begin your first page"}</small></span>
+        <span className="my-space-card-action">Open <ArrowRight size={16} /></span>
+      </button>
+
+      <button className="my-space-card growth-space-card" onClick={() => openPage("Growth")}>
+        <span className="my-space-card-icon"><Target size={22} /></span>
+        <span className="my-space-card-copy"><span className="section-kicker">MY GROWTH</span><strong>Continue a small step</strong><small>{completed ? `${completed} completed today` : "Choose one gentle action"}</small></span>
+        <span className="my-space-card-action">Open <ArrowRight size={16} /></span>
+      </button>
+
+      <button className="my-space-card support-space-card" onClick={() => openPage("Support")}>
+        <span className="my-space-card-icon"><HeartHandshake size={22} /></span>
+        <span className="my-space-card-copy"><span className="section-kicker">SUPPORT & SAFETY</span><strong>Find support</strong><small>Read safety resources and next steps</small></span>
+        <span className="my-space-card-action">Open <ArrowRight size={16} /></span>
+      </button>
+    </div>
+
+    <button className="my-space-psychology" type="button" onClick={() => openPage("Psychology")}>
+      <span className="my-space-card-icon"><Brain size={22} /></span>
+      <span><span className="section-kicker">WELLBEING JOURNEY</span><strong>Explore psychology and growth</strong><small>Activities, learning, and personal reflections</small></span>
+      <ArrowRight size={18} />
+    </button>
+  </section>;
+}
+
 function ProfilePage({
-  openPage,
-  completed,
   profile,
   setProfile,
   profileNotice,
   onPhotoSelected,
-  posts,
 }: {
-  openPage: (page: Page) => void;
-  completed: number;
   profile: UserProfile;
   setProfile: (update: (profile: UserProfile) => UserProfile) => void;
   profileNotice: string;
   onPhotoSelected: (file: File) => void;
-  posts: FeedPost[];
 }) {
   const photoInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(profile.name);
   const [bio, setBio] = useState(profile.bio);
   const [savedNotice, setSavedNotice] = useState("");
-  const ownPosts = posts.filter((post) => post.mine);
 
-  function saveProfile(event: FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleanName = name.trim();
     if (!cleanName) {
       setSavedNotice("Enter a name before saving your profile.");
       return;
     }
-    setProfile((current) => ({ ...current, name: cleanName, bio: bio.trim() }));
-    setSavedNotice("Your profile details were saved on this device.");
+    try {
+      const nextProfile = { ...profile, name: cleanName, bio: bio.trim() };
+      await api("/profile", "PUT", nextProfile);
+      setProfile(() => nextProfile);
+      setSavedNotice("Your profile details were saved to your account.");
+    } catch (error) {
+      setSavedNotice((error as Error).message);
+    }
   }
 
   return <section className="page-content profile-page">
-    <PageHeader kicker="YOUR SPACE" title="Your profile" description="Update your name, photo, and short introduction. Your profile and posts stay in this browser." />
+    <PageHeader kicker="YOUR SPACE" title="Your profile" description="Update your name, photo, and short introduction. Your profile is saved to your account." />
     <section className="profile-cover">
       <div className="profile-cover-art"><span>✦</span><span>✿</span><span>✧</span></div>
       <div className="profile-details">
@@ -879,35 +890,51 @@ function ProfilePage({
     </section>
     <form className="profile-edit-form" onSubmit={saveProfile}>
       <input ref={photoInput} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Choose profile photo from this device" onChange={(event) => { const file = event.target.files?.[0]; if (file) onPhotoSelected(file); event.target.value = ""; }} />
-      <div className="profile-edit-heading"><span className="section-kicker">PROFILE DETAILS</span><span>Only saved in this browser</span></div>
+      <div className="profile-edit-heading"><span className="section-kicker">PROFILE DETAILS</span><span>Saved to your account</span></div>
       <label>Display name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} required placeholder="Your name" /></label>
       <label>About you<textarea value={bio} onChange={(event) => setBio(event.target.value)} maxLength={160} rows={2} placeholder="A short introduction..." /></label>
       <div className="profile-edit-actions">
-        {profile.photo && <button className="skip-button" type="button" onClick={() => { setProfile((current) => ({ ...current, photo: null })); setSavedNotice("Your profile photo was removed."); }}>Remove photo</button>}
+        {profile.photo && <button className="skip-button" type="button" onClick={async () => { const nextProfile = { ...profile, photo: null }; try { await api("/profile", "PUT", nextProfile); setProfile(() => nextProfile); setSavedNotice("Your profile photo was removed."); } catch (error) { setSavedNotice((error as Error).message); } }}>Remove photo</button>}
         <button className="small-primary" type="submit"><Check size={15} /> Save profile</button>
       </div>
       {(profileNotice || savedNotice) && <p className="inline-notice" role="status">{profileNotice || savedNotice}</p>}
     </form>
-    <div className="profile-stats"><div><strong>{completed}</strong><span>small steps today</span></div><div><strong>{ownPosts.length}</strong><span>your posts & reposts</span></div><div><strong>On this device</strong><span>profile saved locally</span></div></div>
-    <section className="profile-posts">
-      <div className="section-title-row"><div><span className="section-kicker">YOUR ACTIVITY</span><h2>Your posts</h2></div><button className="plain-link" onClick={() => openPage("Home")}>Create a post <ArrowRight size={14} /></button></div>
-      {ownPosts.length ? ownPosts.slice(0, 5).map((post) => <article className="profile-post-item" key={post.id}><span>{post.repostOf ? <Repeat2 size={16} /> : <MessageCircle size={16} />}</span><div><strong>{post.repostOf ? "Reposted" : "Posted"} {post.time.toLowerCase()}</strong><p>{post.text}</p></div>{post.image && <img src={post.image} alt="Your shared post" />}</article>) : <div className="empty-state"><PenLine size={22} /><h3>Your posts will show here</h3><p>Share an update or photo from Home to start your feed.</p></div>}
-    </section>
-    <section className="profile-shortcuts"><div className="section-title-row"><div><span className="section-kicker">YOUR TOOLS</span><h2>Pick up where you left off</h2></div></div>
-      <button onClick={() => openPage("Journal")}><span className="shortcut-icon blush"><PenLine size={18} /></span><span><strong>My reflections</strong><small>Write something for yourself</small></span><ArrowRight size={17} /></button>
-      <button onClick={() => openPage("Growth")}><span className="shortcut-icon lavender"><Target size={18} /></span><span><strong>My growth</strong><small>See your intentions and small steps</small></span><ArrowRight size={17} /></button>
-      <button onClick={() => openPage("Support")}><span className="shortcut-icon mint"><HeartHandshake size={18} /></span><span><strong>Support & safety</strong><small>Find support that feels right</small></span><ArrowRight size={17} /></button>
-    </section>
-    <div className="privacy-note"><LockKeyhole size={15} /><span>Your profile is saved locally in this browser; it is not an account or secure storage.</span></div>
+    <div className="privacy-note"><LockKeyhole size={15} /><span>Your profile is stored in the app database for this account.</span></div>
   </section>;
 }
 
-function JournalPage({ value, onChange, onSave, entries }: { value: string; onChange: (value: string) => void; onSave: (event: FormEvent<HTMLFormElement>) => void; entries: string[] }) {
-  return <section className="page-content">
-    <PageHeader kicker="JUST FOR YOU" title="A little space to reflect" description="Write freely, or use a prompt to get started. Your entries stay in this browser session and are cleared when you refresh." />
-    <div className="privacy-note prominent"><LockKeyhole size={16} /><span>Private demo only: this journal has no secure storage. Please don’t write anything sensitive or identifying.</span></div>
-    <form className="journal-composer" onSubmit={onSave}><div className="composer-title"><span className="mini-icon blush"><PenLine size={17} /></span><div><strong>What’s on your mind?</strong><small>There’s no need to make it perfect.</small></div></div><textarea value={value} onChange={(event) => onChange(event.target.value)} placeholder="Start wherever you are..." rows={6} /><div className="prompt-chips"><span>Need a prompt?</span><button type="button" onClick={() => onChange("What made me feel supported today? ")}>What made me feel supported?</button><button type="button" onClick={() => onChange("One thing I appreciate about myself is… ")}>What do I appreciate about myself?</button></div><button className="primary-button" type="submit" disabled={!value.trim()}><PenLine size={16} /> Save reflection in this session</button></form>
-    <div className="journal-entries"><h2>Your reflections <span>{entries.length}</span></h2>{entries.length ? entries.map((entry, index) => <article className="journal-entry" key={`${index}-${entry.slice(0, 12)}`}><span className="entry-date">JUST NOW · DEMO</span><p>{entry}</p></article>) : <div className="empty-state"><PenLine size={23} /><h3>Your page is open</h3><p>When you’re ready, you can leave a reflection here.</p></div>}</div>
+function JournalPage({ value, onChange, onSave, entries }: { value: string; onChange: (value: string) => void; onSave: (event: FormEvent<HTMLFormElement>) => void; entries: JournalEntry[] }) {
+  const wordCount = value.trim() ? value.trim().split(/\s+/).length : 0;
+  const today = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" }).format(new Date());
+  const prompts = [
+    "What happened today, and how did it make me feel?",
+    "One moment I want to remember is…",
+    "Something I learned about myself today is…",
+  ];
+
+  return <section className="page-content journal-page">
+    <PageHeader kicker="MY JOURNAL" title="Tell your story" description="Write about your day, your feelings, or a moment you want to remember. This space belongs only to you." />
+    <div className="journal-layout">
+      <form className="journal-composer" onSubmit={onSave}>
+        <div className="journal-date"><span className="mini-icon blush"><PenLine size={17} /></span><div><strong>{today}</strong><small>A new page in your story</small></div></div>
+        <textarea value={value} onChange={(event) => onChange(event.target.value)} placeholder="Today, I want to remember…" maxLength={4000} rows={11} />
+        <div className="journal-composer-footer"><span>{wordCount} {wordCount === 1 ? "word" : "words"}</span><button className="primary-button" type="submit" disabled={!value.trim()}><PenLine size={16} /> Save to journal</button></div>
+      </form>
+      <aside className="journal-prompts">
+        <span className="section-kicker">NEED A STARTING POINT?</span>
+        <h2>Try a prompt</h2>
+        {prompts.map((prompt) => <button type="button" key={prompt} onClick={() => onChange(value ? `${value.trim()}\n\n${prompt}` : `${prompt} `)}>{prompt}<ArrowRight size={15} /></button>)}
+        <div className="privacy-note"><LockKeyhole size={15} /><span>Saved privately to your account.</span></div>
+      </aside>
+    </div>
+    <div className="journal-entries">
+      <div className="section-title-row"><div><span className="section-kicker">YOUR PAGES</span><h2>My Journal</h2></div><span className="count-badge">{entries.length} {entries.length === 1 ? "entry" : "entries"}</span></div>
+      {entries.length ? entries.map((entry, index) => {
+        const date = new Date(entry.created);
+        const dateLabel = Number.isNaN(date.getTime()) ? "SAVED ENTRY" : new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(date);
+        return <article className="journal-entry" key={`${entry.created}-${index}`}><span className="entry-date">{dateLabel}</span><p>{entry.body}</p></article>;
+      }) : <div className="empty-state"><PenLine size={23} /><h3>Your first page is ready</h3><p>Write about one moment from today, even if it seems small.</p></div>}
+    </div>
   </section>;
 }
 

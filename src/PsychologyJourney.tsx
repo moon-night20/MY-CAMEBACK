@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { api } from "./Account";
 import {
   ArrowLeft,
   ArrowRight,
@@ -82,8 +83,6 @@ type JourneyData = {
   interests: string[];
   personalizationEnabled: boolean;
 };
-
-const storageKey = "my-comeback-psychology-journey-v1";
 
 const interestOptions = [
   "Confidence",
@@ -251,22 +250,6 @@ function isJourneyData(value: unknown): value is PersistedJourneyData {
     && typeof data.personalizationEnabled === "boolean";
 }
 
-function loadJourneyData(): { data: JourneyData; notice: string } {
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (!raw) return { data: initialJourneyData, notice: "" };
-    const parsed: unknown = JSON.parse(raw);
-    if (!isJourneyData(parsed)) throw new Error("Saved journey data has an unexpected format.");
-    return { data: { ...initialJourneyData, ...parsed, supportGoals: parsed.supportGoals ?? [] }, notice: "" };
-  } catch (error) {
-    console.error("Unable to load your saved Psychology journey on this device.", error);
-    return {
-      data: initialJourneyData,
-      notice: "Saved journey data could not be loaded from this browser. You can continue, but older entries may not be available.",
-    };
-  }
-}
-
 function getActivity(activityId: string): { category: JourneyCategory; activity: JourneyActivity } | null {
   for (const category of categories) {
     const activity = category.activities.find((item) => item.id === activityId);
@@ -281,9 +264,9 @@ function formatDate(date: string) {
 
 export default function PsychologyJourney({ learning, onOpenCompanion }: { learning: ReactNode; onOpenCompanion: () => void }) {
   const [tab, setTab] = useState<PsychologyTab>("overview");
-  const [loadedState] = useState(loadJourneyData);
-  const [data, setData] = useState(loadedState.data);
-  const [notice, setNotice] = useState(loadedState.notice);
+  const [data, setData] = useState<JourneyData>(initialJourneyData);
+  const [loaded, setLoaded] = useState(false);
+  const [notice, setNotice] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
   const [activityReflection, setActivityReflection] = useState("");
@@ -295,13 +278,23 @@ export default function PsychologyJourney({ learning, onOpenCompanion }: { learn
   weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(data));
-    } catch (error) {
-      console.error("Unable to save your Psychology journey on this device.", error);
-      setNotice("Your changes could not be saved in this browser. Check available storage and avoid entering sensitive information.");
-    }
-  }, [data]);
+    api<{ value: unknown }>("/state/psychology_journey")
+      .then(({ value }) => {
+        if (isJourneyData(value)) setData({ ...initialJourneyData, ...value, supportGoals: value.supportGoals ?? [] });
+        setLoaded(true);
+      })
+      .catch((error) => {
+        setNotice((error as Error).message);
+        setLoaded(true);
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    api("/state/psychology_journey", "PUT", { value: data }).catch((error) => {
+      setNotice((error as Error).message);
+    });
+  }, [data, loaded]);
 
   const allActivities = useMemo(() => categories.flatMap((category) => category.activities.map((activity) => ({ category, activity }))), []);
   const selectedActivity = selectedActivityId ? getActivity(selectedActivityId) : null;
@@ -362,12 +355,12 @@ export default function PsychologyJourney({ learning, onOpenCompanion }: { learn
     }));
     setWinTitle("");
     setWinNote("");
-    setNotice("Your little win was saved in this browser.");
+    setNotice("Your little win was saved to your account.");
   }
 
   function saveWeeklyReflection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice("Your reflection was saved in this browser only. It has not been shared.");
+    setNotice("Your reflection was saved to your account. It has not been shared.");
   }
 
   function addSupportGoal(event: FormEvent<HTMLFormElement>) {
@@ -384,7 +377,7 @@ export default function PsychologyJourney({ learning, onOpenCompanion }: { learn
     setSelectedActivityId(null);
     setSelectedCategory(null);
     setActivityReflection("");
-    setNotice("Your saved journey data was cleared from this browser.");
+    setNotice("Your saved journey data was cleared from your account.");
   }
 
   function renderWinCards(wins: PersonalWin[]) {
@@ -414,7 +407,7 @@ export default function PsychologyJourney({ learning, onOpenCompanion }: { learn
         ))}
       </nav>
 
-      <div className="journey-local-notice"><LockKeyhole size={15} /><span>This is a local demo, not a clinical service. Saved entries stay in this browser and are not encrypted; avoid sensitive details. They are not shared with a psychologist.</span></div>
+      <div className="journey-local-notice"><LockKeyhole size={15} /><span>This is a general-wellbeing space, not a clinical service. Journey entries are encrypted in the account database and are not shared with a psychologist.</span></div>
       {notice && <p className="journey-notice" role="status">{notice}</p>}
 
       {tab === "overview" && (
@@ -455,7 +448,7 @@ export default function PsychologyJourney({ learning, onOpenCompanion }: { learn
               <div className="activity-detail-block"><h3>About this activity</h3><p>{selectedActivity.activity.description}</p></div>
               <div className="activity-detail-block"><h3>Why explore it?</h3><p>{selectedActivity.activity.why}</p></div>
               <div className="activity-detail-block"><h3>Try it if it feels right</h3><ol>{selectedActivity.activity.instructions.map((instruction) => <li key={instruction}>{instruction}</li>)}</ol></div>
-              <label className="journey-field-label" htmlFor="activity-reflection">Optional reflection <span>Saved only in this browser; you can leave this blank.</span></label>
+              <label className="journey-field-label" htmlFor="activity-reflection">Optional reflection <span>Saved to your account; you can leave this blank.</span></label>
               <textarea id="activity-reflection" value={activityReflection} maxLength={500} onChange={(event) => setActivityReflection(event.target.value)} placeholder={selectedActivity.activity.prompt} rows={3} />
               <div className="activity-detail-actions">
                 {!data.records[selectedActivity.activity.id] || data.records[selectedActivity.activity.id]?.status !== "in-progress"
@@ -504,7 +497,7 @@ export default function PsychologyJourney({ learning, onOpenCompanion }: { learn
                 <div className="journey-companion-link"><p>Want to talk through a general goal? The companion opens separately; your saved activities and reflections are not sent with you.</p><button type="button" className="journey-secondary-button" onClick={onOpenCompanion}>Open the companion <ArrowRight size={15} /></button></div>
               </section>
               <section className="journey-panel panel"><div className="journey-subsection-heading"><div><span className="section-kicker">MAKE IT YOURS</span><h2>Choose interests for suggestions</h2></div></div>
-                <p className="journey-muted">Optional. These selections stay in this browser and are only used to suggest activities. We do not infer conditions or use journal/chat content.</p>
+                <p className="journey-muted">Optional. These selections are stored in your account and are only used to suggest activities. We do not infer conditions or use journal/chat content.</p>
                 <div className="journey-interest-list">{interestOptions.map((interest) => <label key={interest}><input type="checkbox" checked={data.interests.includes(interest)} onChange={(event) => setData((current) => ({ ...current, interests: event.target.checked ? [...current.interests, interest] : current.interests.filter((item) => item !== interest) }))} />{interest}</label>)}</div>
                 <div className="journey-personalization-actions"><label><input type="checkbox" checked={data.personalizationEnabled} onChange={(event) => setData((current) => ({ ...current, personalizationEnabled: event.target.checked }))} /> Use my interests for activity suggestions</label><button type="button" className="journey-text-button" onClick={() => setData((current) => ({ ...current, interests: [], personalizationEnabled: false }))}>Reset interests</button></div>
               </section>
@@ -532,19 +525,19 @@ export default function PsychologyJourney({ learning, onOpenCompanion }: { learn
 
       {tab === "reflections" && <div className="journey-reflections">
         <section className="journey-panel panel"><div className="journey-section-heading"><span className="overview-card-icon yellow"><Star size={22} /></span><div><span className="section-kicker">MY LITTLE WINS</span><h2>Every small step deserves recognition.</h2><p>Look at the little things you explored. No scores, comparisons, or expectations.</p></div></div>
-          <form className="journey-win-form" onSubmit={saveWin}><label htmlFor="journey-win-title">Add a personal win</label><input id="journey-win-title" value={winTitle} maxLength={100} onChange={(event) => setWinTitle(event.target.value)} placeholder="I made time for something I enjoy..." required /><textarea value={winNote} maxLength={300} onChange={(event) => setWinNote(event.target.value)} placeholder="Optional note (saved in this browser)" rows={2} /><button type="submit" className="journey-primary-button" disabled={!winTitle.trim()}><Plus size={15} /> Save my little win</button></form>
+          <form className="journey-win-form" onSubmit={saveWin}><label htmlFor="journey-win-title">Add a personal win</label><input id="journey-win-title" value={winTitle} maxLength={100} onChange={(event) => setWinTitle(event.target.value)} placeholder="I made time for something I enjoy..." required /><textarea value={winNote} maxLength={300} onChange={(event) => setWinNote(event.target.value)} placeholder="Optional account-saved note" rows={2} /><button type="submit" className="journey-primary-button" disabled={!winTitle.trim()}><Plus size={15} /> Save my little win</button></form>
           {data.wins.length ? <div className="journey-wins-list"><h3 className="journey-list-heading">This week</h3>{thisWeeksWins.length ? renderWinCards(thisWeeksWins) : <p className="journey-empty-copy">No wins saved for this week. You can add one if you want—there is no expectation to do so.</p>}{earlierWins.length > 0 && <><h3 className="journey-list-heading">Earlier wins</h3>{renderWinCards(earlierWins)}</>}</div> : <p className="journey-empty-copy">There is nothing you need to add. If you want, you can record a small moment that mattered to you.</p>}
           <p className="journey-reminder">“You don’t have to do everything today. Your efforts matter, even when they are small.”</p>
         </section>
-        <section className="journey-panel panel"><div className="journey-section-heading"><span className="overview-card-icon lavender"><BookOpen size={22} /></span><div><span className="section-kicker">MY WEEKLY REFLECTION</span><h2>A moment to check in</h2><p>Answer any question you like, or skip them all. Your answers are only saved in this browser and are not shared.</p></div></div>
+        <section className="journey-panel panel"><div className="journey-section-heading"><span className="overview-card-icon lavender"><BookOpen size={22} /></span><div><span className="section-kicker">MY WEEKLY REFLECTION</span><h2>A moment to check in</h2><p>Answer any question you like, or skip them all. Your answers are saved to your account and are not shared.</p></div></div>
           <form className="journey-reflection-form" onSubmit={saveWeeklyReflection}>{reflectionQuestions.map((question) => <label key={question}>{question}<textarea rows={2} value={data.weeklyReflection[question] ?? ""} maxLength={400} onChange={(event) => setData((current) => ({ ...current, weeklyReflection: { ...current.weeklyReflection, [question]: event.target.value } }))} placeholder="Optional—leave blank to skip" /></label>)}<button type="submit" className="journey-primary-button"><Check size={15} /> Save reflection</button></form>
         </section>
-        <section className="journey-panel panel journey-data-controls"><h3>Manage saved journey data</h3><p>Clear locally saved activities, interests, wins, and weekly reflections from this browser.</p><button type="button" className="journey-text-button" onClick={resetJourney}>Clear all journey data</button></section>
+        <section className="journey-panel panel journey-data-controls"><h3>Manage saved journey data</h3><p>Clear saved activities, interests, wins, and weekly reflections from your account.</p><button type="button" className="journey-text-button" onClick={resetJourney}>Clear all journey data</button></section>
       </div>}
 
-      {tab === "safety" && <section className="journey-panel panel"><div className="journey-section-heading"><span className="overview-card-icon rose"><ShieldCheck size={22} /></span><div><span className="section-kicker">SUPPORT & SAFETY</span><h2>You deserve support that feels safe.</h2><p>These optional activities are not therapy, diagnosis, medical advice, or crisis support.</p></div></div><div className="journey-safety-list"><article><h3>For immediate danger</h3><p>Contact local emergency services or a trusted person nearby now. This app cannot contact help or monitor your safety.</p></article><article><h3>For personal support</h3><p>Consider speaking with a qualified professional or a trusted person. No provider directory or appointment service is connected here.</p></article><article><h3>For your privacy</h3><p>Journey information is saved in this browser’s local storage and is not encrypted. Anyone with access to this browser profile may be able to view it. Avoid entering sensitive details and clear saved data when needed.</p></article><article><h3>For younger users</h3><p>This demo does not provide age verification, guardian consent, professional oversight, or safeguarding workflows. It is not ready for public use by minors.</p></article></div></section>}
+      {tab === "safety" && <section className="journey-panel panel"><div className="journey-section-heading"><span className="overview-card-icon rose"><ShieldCheck size={22} /></span><div><span className="section-kicker">SUPPORT & SAFETY</span><h2>You deserve support that feels safe.</h2><p>These optional activities are not therapy, diagnosis, medical advice, or crisis support.</p></div></div><div className="journey-safety-list"><article><h3>For immediate danger</h3><p>Contact local emergency services or a trusted person nearby now. This app cannot contact help or monitor your safety.</p></article><article><h3>For personal support</h3><p>Consider speaking with a qualified professional or a trusted person. No provider directory or appointment service is connected here.</p></article><article><h3>For your privacy</h3><p>Journey information is encrypted and stored in your account database. It is not shared with a psychologist. Avoid entering sensitive details and clear saved data when needed.</p></article><article><h3>For younger users</h3><p>This demo does not provide age verification, guardian consent, professional oversight, or safeguarding workflows. It is not ready for public use by minors.</p></article></div></section>}
 
-      <footer className="journey-footer"><span><LockKeyhole size={14} /> Saved only on this device—not shared or encrypted</span><button type="button" onClick={() => setTab("safety")}>Privacy & safety details <ArrowRight size={13} /></button></footer>
+      <footer className="journey-footer"><span><LockKeyhole size={14} /> Saved to your account—encrypted and not shared</span><button type="button" onClick={() => setTab("safety")}>Privacy & safety details <ArrowRight size={13} /></button></footer>
     </section>
   );
 }

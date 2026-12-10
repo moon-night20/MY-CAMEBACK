@@ -1,6 +1,7 @@
 import "dotenv/config";
 import OpenAI from "openai";
 import { createApp } from "./app.js";
+import { openDb } from "./db.js";
 
 const port = Number(process.env.PORT ?? 3001);
 const apiKey = process.env.OPENAI_API_KEY?.trim();
@@ -13,7 +14,9 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be a valid TCP port.");
 }
 
-const app = createApp({ client, configured, model, production });
+const key = Buffer.from(process.env.DATA_KEY ?? "", "hex");
+if (key.length !== 32) throw new Error("Set DATA_KEY in .env to 64 hex characters (see README).");
+const app = createApp({ client, configured, model, production, db: openDb(process.env.DATABASE_PATH), key });
 app.listen(port, production ? "0.0.0.0" : "127.0.0.1", () => {
   console.log(`MY COMEBACK server listening on port ${port}.`);
   if (!configured) {
