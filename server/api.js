@@ -24,10 +24,16 @@ function unseal(key, value) {
   return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
 }
 
-const credentials = z.object({
+const registration = z.object({
+  name: z.string().trim().min(1).max(60),
   username: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,20}$/),
+  email: z.string().trim().toLowerCase().email().max(254),
   password: z.string().min(10).max(100),
 }).strict();
+const loginCredentials = z.union([
+  z.object({ identifier: z.string().trim().min(3).max(254), password: z.string().min(10).max(100) }).strict(),
+  z.object({ username: z.string().trim().min(3).max(20), password: z.string().min(10).max(100) }).strict(),
+]);
 const text = z.object({ body: z.string().trim().min(1).max(4000) }).strict();
 const kinds = z.enum(["journal", "goal", "mood"]);
 const profileSchema = z.object({
@@ -41,7 +47,7 @@ export function createApi({ db, key, secure }) {
   const api = express.Router();
   const q = (sql) => db.prepare(sql);
   const fail = (res, code, error) => res.status(code).json({ error });
-  const cookie = (res, value, maxAge) => res.cookie("session", value, { httpOnly: true, sameSite: "lax", secure, maxAge });
+  const cookie = (res, value, maxAge) => res.cookie("session", value, { httpOnly: true, sameSite: "lax", secure, maxAge, path: "/" });
   const token = (req) => /(?:^|;\s*)session=([a-f0-9]{64})/.exec(req.headers.cookie ?? "")?.[1];
 
   api.use((req, res, next) => req.get("sec-fetch-site") === "cross-site" ? fail(res, 403, "Blocked.") : next());
@@ -61,17 +67,21 @@ export function createApi({ db, key, secure }) {
 
   const limit = rateLimit({ windowMs: 15 * 60_000, limit: 60, message: { error: "Too many attempts. Try again later." } });
   api.post("/auth/register", limit, (req, res) => {
-    const p = credentials.safeParse(req.body);
-    if (!p.success) return fail(res, 400, "Username: 3-20 letters, numbers or _. Password: at least 10 characters.");
+    const p = registration.safeParse(req.body);
+    if (!p.success) return fail(res, 400, "Enter a name, a valid email, a username with 3-20 letters, numbers or _, and a password of at least 10 characters.");
     if (q("SELECT 1 FROM users WHERE username = ?").get(p.data.username)) return fail(res, 409, "That username is taken.");
-    const { lastInsertRowid } = q("INSERT INTO users (username, password, role) VALUES (?, ?, ?)").run(p.data.username, hash(p.data.password), "member");
+    if (q("SELECT 1 FROM users WHERE email = ?").get(p.data.email)) return fail(res, 409, "An account with that email already exists.");
+    const { lastInsertRowid } = q("INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)")
+      .run(p.data.username, p.data.email, hash(p.data.password), "member");
+    q("INSERT INTO profiles (user_id, name) VALUES (?, ?)").run(lastInsertRowid, p.data.name);
     startSession(res, lastInsertRowid);
     res.status(201).json({ username: p.data.username, role: "member" });
   });
   api.post("/auth/login", limit, (req, res) => {
-    const p = credentials.safeParse(req.body);
-    const user = p.success && q("SELECT * FROM users WHERE username = ?").get(p.data.username);
-    if (!user || user.role === "suspended" || !matches(p.data.password, user.password)) return fail(res, 401, "Wrong username or password.");
+    const p = loginCredentials.safeParse(req.body);
+    const identifier = p.success ? ("identifier" in p.data ? p.data.identifier : p.data.username).trim().toLowerCase() : "";
+    const user = p.success && q("SELECT * FROM users WHERE username = ? OR email = ?").get(identifier, identifier);
+    if (!user || user.role === "suspended" || !matches(p.data.password, user.password)) return fail(res, 401, "Wrong email/username or password.");
     startSession(res, user.id);
     res.json({ username: user.username, role: user.role });
   });

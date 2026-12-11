@@ -11,11 +11,15 @@ MY COMEBACK is a responsive web app for reflection, general psychology education
 Needs Node.js 22.13+. The database is SQLite (`data/comeback.db`).
 
 1. `npm install`, then `cp .env.example .env`
-2. Make a key with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` and put it after `DATA_KEY=`
-3. `npm run invite moderator` (for you) or `npm run invite` (for a member)
-4. `npm run dev`
+2. Generate and save the required encryption key in `.env`:
 
-Connected to the screens: sign-in, journal, goals. API ready but not yet connected: mood, community posts, comments, reports, moderation. Profile, feed and journey still use browser storage. Older sections below that say there are no accounts or database are out of date.
+  ```sh
+  node --input-type=module -e 'import { randomBytes } from "node:crypto"; import { chmodSync, readFileSync, writeFileSync } from "node:fs"; const path = ".env"; const env = readFileSync(path, "utf8"); if (!/^DATA_KEY=$/m.test(env)) throw new Error("DATA_KEY is already set; refusing to replace it."); writeFileSync(path, env.replace(/^DATA_KEY=$/m, `DATA_KEY=${randomBytes(32).toString("hex")}`)); chmodSync(path, 0o600);'
+  ```
+
+3. Run `npm run dev`.
+
+The account flow supports pseudonymous usernames, unique email addresses, scrypt-hashed passwords, and persistent HTTP-only cookie sessions. Sign-in, registration, journal, goals, and Psychology journey state use the SQLite-backed API.
 
 ## Run the app on your computer
 
@@ -38,6 +42,7 @@ From the project directory, install dependencies, create a private environment f
 ```sh
 npm install
 cp .env.example .env
+node --input-type=module -e 'import { randomBytes } from "node:crypto"; import { chmodSync, readFileSync, writeFileSync } from "node:fs"; const path = ".env"; const env = readFileSync(path, "utf8"); if (!/^DATA_KEY=$/m.test(env)) throw new Error("DATA_KEY is already set; refusing to replace it."); writeFileSync(path, env.replace(/^DATA_KEY=$/m, `DATA_KEY=${randomBytes(32).toString("hex")}`)); chmodSync(path, 0o600);'
 npm run dev
 ```
 
@@ -67,13 +72,13 @@ Restart the backend after changing `.env`. The key must remain server-side; neve
 - **Support:** Review the support and safety information. Location-specific support contacts are not configured.
 - **Community feed:** Create text or photo posts, react, comment, repost, and remove your own posts. Search finds community posts and learning topics. Profile photos and feed data are stored in this browser's local storage.
 
-The layout adapts to different screen sizes. The app does not require an account. When the optional Psychology AI service is configured, each Psychology question is sent to the backend and then to OpenAI. Companion messages and replies are handled locally in the browser and are not sent to an AI provider. Chat history is held in page memory only and is not stored in an app database.
+The layout adapts to different screen sizes. The app requires an account to open the platform. Registration uses a display name or nickname, a pseudonymous username, email, and password. Passwords are stored as scrypt hashes; sessions use expiring HTTP-only cookies and remain active after refresh. When the optional Psychology AI service is configured, each Psychology question is sent to the backend and then to OpenAI. Companion messages and replies are handled locally in the browser and are not sent to an AI provider. Chat history is held in page memory only and is not stored in an app database.
 
-The Psychology journey is a front-end demonstration, not a clinical service. Its sample activities and lessons have not been professionally reviewed, and the app has no psychologist directory, appointments, assigned professionals, clinical support plans, administrator content review, or database-backed user accounts. Support-plan entries are personal notes only, not clinician recommendations. Journey entries persist in browser local storage without encryption; anyone with access to that browser profile may be able to view them. Avoid entering sensitive information and use the in-app clear-data control when needed. This demo is not ready for public use by minors.
+The Psychology journey is a front-end demonstration, not a clinical service. Its sample activities and lessons have not been professionally reviewed, and the app has no psychologist directory, appointments, assigned professionals, clinical support plans, or administrator content review. Support-plan entries are personal notes only, not clinician recommendations. Journey entries are encrypted in the account database with `DATA_KEY`; anyone with the key and database file can access them. Avoid entering sensitive information and use the in-app clear-data control when needed. This demo is not ready for public use by minors.
 
 ## Data and privacy
 
-The app has an API backend but no account system or database. Profile details and photos, community posts, attached photos, reactions, and comments are saved in local storage in the browser you are using; they are not uploaded or shared with other people. Images are resized in your browser before saving. Local browser storage has limited capacity; if it fills up, the app will show a save error. Journal entries, goals, check-ins, and chat history are held in page memory and are not saved as a user account. Psychology journey interests, activity records, personal wins, support-plan notes, and weekly reflections are saved in local storage without encryption; they are not sent to a psychologist or AI provider. Clearing browser storage removes locally saved profile/feed data; the Psychology page also has a control to clear its journey data. Companion messages stay in your browser. Psychology questions leave your browser only when the optional AI service is configured, and are processed under the API account's applicable data controls and terms. The server does not intentionally log message contents.
+Account usernames, normalized email addresses, password hashes, roles, and session records are stored in the SQLite database. Passwords are never stored in plain text. Journal entries, goals, check-ins, and app state stored through the API are encrypted with `DATA_KEY`; keep that key private and backed up because losing it makes encrypted data unreadable. Profile details and photos, community posts, reactions, and comments may be stored by the app; protect the database file and avoid entering sensitive information. Companion messages stay in your browser. Psychology questions leave your browser only when the optional AI service is configured, and are processed under the API account's applicable data controls and terms. The server does not intentionally log message contents.
 
 Avoid entering real names, contact details, health information, or other sensitive or identifying content. AI systems can make mistakes. Neither feature is a therapist, cannot provide emergency support, and should not be relied on in a crisis. If you may be in immediate danger, contact local emergency services or a trusted person nearby. The companion includes a basic emergency-language response, but this is not monitoring, risk assessment, or a substitute for human support.
 
@@ -104,9 +109,10 @@ npm test
 - `POST /api/companion/chat` accepts one of the supported companion styles and a short conversation history. It has a supportive-reflection system prompt, request validation, a response limit, and a basic emergency-language response.
 - `POST /api/psychology/ask` accepts only a topic and one educational question. It has a separate education-only system prompt and does not receive companion conversation history.
 - `GET /api/health` reports whether a server-side API key is configured; it never returns the key.
+- Authentication uses scrypt password hashes, unique usernames and email addresses, expiring hashed session tokens, and HTTP-only SameSite cookies. The cookie is Secure in production and non-Secure for local HTTP development.
 - AI endpoints are limited to 10 requests per IP per minute, requests have small body limits, and production responses include security headers.
 
-These are baseline engineering safeguards, not a complete safety or security review. There is no user authentication, age verification, human moderation, durable consent record, per-user quota, abuse monitoring, parental-consent flow, or clinical oversight. Since the intended audience includes teenagers, do **not** make this publicly available to minors until a qualified privacy, legal, child-safety, clinical, and security review has defined and implemented the required protections. IP-based limits alone are not suitable cost controls for a public service.
+These are baseline engineering safeguards, not a complete safety or security review. There is no age verification, durable consent record, per-user quota, abuse monitoring, parental-consent flow, or clinical oversight. Since the intended audience includes teenagers, do **not** make this publicly available to minors until a qualified privacy, legal, child-safety, clinical, and security review has defined and implemented the required protections. IP-based limits alone are not suitable cost controls for a public service.
 
 ## Tech stack
 
@@ -148,4 +154,4 @@ package.json             Scripts and dependencies
 
 ## Before using this as a real service
 
-This project now has a working backend integration when a valid server-side OpenAI key is configured, but it is still a prototype. It does not include authentication, secure accounts, shared community features, a mobile app, verified professional listings, appointments, or professionally reviewed learning materials. Before any public launch—especially for teenagers—add the appropriate age and guardian-consent process, reviewed privacy and data-retention practices, independent security and safeguarding review, human moderation and support escalation, production-grade abuse and cost controls, and professionally reviewed content. Do not present either AI feature as clinical care.
+This project remains a prototype. It does not include age verification, a mobile app, verified professional listings, appointments, or professionally reviewed learning materials. Before any public launch—especially for teenagers—add the appropriate age and guardian-consent process, reviewed privacy and data-retention practices, independent security and safeguarding review, human moderation and support escalation, production-grade abuse and cost controls, and professionally reviewed content. Do not present either AI feature as clinical care.

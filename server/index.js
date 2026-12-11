@@ -14,8 +14,9 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be a valid TCP port.");
 }
 
-const key = Buffer.from(process.env.DATA_KEY ?? "", "hex");
-if (key.length !== 32) throw new Error("Set DATA_KEY in .env to 64 hex characters (see README).");
+const dataKey = process.env.DATA_KEY ?? "";
+if (!/^[a-fA-F0-9]{64}$/.test(dataKey)) throw new Error("Set DATA_KEY in .env to exactly 64 hexadecimal characters (see README).");
+const key = Buffer.from(dataKey, "hex");
 const app = createApp({ client, configured, model, production, db: openDb(process.env.DATABASE_PATH), key });
 app.listen(port, production ? "0.0.0.0" : "127.0.0.1", () => {
   console.log(`MY COMEBACK server listening on port ${port}.`);

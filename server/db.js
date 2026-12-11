@@ -7,7 +7,7 @@ export function openDb(file = "data/comeback.db") {
   const db = new DatabaseSync(file);
   db.exec(`
     PRAGMA foreign_keys = ON;
-    CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, password TEXT NOT NULL,
+    CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, email TEXT, password TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'member', created TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS invites (code TEXT PRIMARY KEY, role TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE, expires INTEGER NOT NULL);
@@ -25,6 +25,9 @@ export function openDb(file = "data/comeback.db") {
       key TEXT NOT NULL, value TEXT NOT NULL, updated TEXT DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (user_id, key));
   `);
+  const userColumns = db.prepare("PRAGMA table_info(users)").all().map((column) => column.name);
+  if (!userColumns.includes("email")) db.exec("ALTER TABLE users ADD COLUMN email TEXT;");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users(email) WHERE email IS NOT NULL;");
   const postColumns = db.prepare("PRAGMA table_info(posts)").all().map((column) => column.name);
   if (!postColumns.includes("image")) db.exec("ALTER TABLE posts ADD COLUMN image TEXT;");
   if (!postColumns.includes("repost_id")) db.exec("ALTER TABLE posts ADD COLUMN repost_id INTEGER REFERENCES posts ON DELETE SET NULL;");
