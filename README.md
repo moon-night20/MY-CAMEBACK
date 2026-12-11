@@ -48,6 +48,10 @@ npm run dev
 
 Open the frontend address printed by Vite, usually `http://localhost:5173/`. The backend listens on port `3001` and Vite proxies `/api` requests to it. Keep the terminal running while you use the app; press **Ctrl+C** to stop both services.
 
+### Deploy the frontend and API
+
+The Vercel frontend needs a live API backend. `vercel.json` forwards `/api/*` to the Render service, and `render.yaml` describes the existing Express API with a persistent disk for SQLite. Deploy the Render blueprint from this repository first; it generates `DATA_KEY` for the service and stores the database on its disk. The configured Render service name must remain `my-cameback-moon-night20-api` so its URL matches the Vercel rewrite. The Render Starter plan and persistent disk are paid resources. Then deploy the `cameback` branch to Vercel; registration and login requests will use the same Vercel origin and preserve HTTP-only session cookies.
+
 ### Configure AI-powered Psychology Q&A (optional)
 
 The app does not include an API key. Create an OpenAI API key through your OpenAI account, then add it to `.env` on the server:
@@ -96,7 +100,7 @@ The build runs the TypeScript project checks and writes the static site to `dist
 npm start
 ```
 
-Set `NODE_ENV=production`, `OPENAI_API_KEY`, and (if needed) `PORT` in the hosting provider's private environment settings. The frontend and API are intended to share one origin. For local frontend preview only, use `npm run preview`; it does not proxy to the API.
+Set `NODE_ENV=production`, `DATA_KEY`, `DATABASE_PATH`, `OPENAI_API_KEY`, and (if needed) `PORT` in the hosting provider's private environment settings. Keep `DATA_KEY` stable and backed up; changing it makes existing encrypted entries unreadable. For local frontend preview only, use `npm run preview`; it does not proxy to the API.
 
 Run the backend tests with:
 
@@ -143,6 +147,8 @@ server/
 tests/
   server.test.js         API boundary and safety behavior tests
 vite.config.ts           Development API proxy
+vercel.json              Vercel API rewrite to the persistent backend
+render.yaml              Render API service and persistent SQLite disk
 index.html               HTML document and page metadata
 package.json             Scripts and dependencies
 .env.example             Safe environment-variable template

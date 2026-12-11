@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: my-cameback-moon-night20-api
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: my-comeback-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_PATH
+        value: /var/data/comeback.db
+      - key: DATA_KEY
+        generateValue: true
